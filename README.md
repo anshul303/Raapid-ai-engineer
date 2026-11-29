@@ -117,6 +117,7 @@ expected values (e.g. `E11.22`), keywords and tool use, and writes
 .venv/bin/python -m scripts.run_eval                      # one run, prompt v4
 .venv/bin/python -m scripts.run_eval --runs 3             # pass rate + pass^k per case
 .venv/bin/python -m scripts.run_eval --prompt v1 --out data/eval/eval_results_prompt_v1.json
+.venv/bin/python -m scripts.compare_evals                # v1 vs v3 vs v4 side by side, from saved results
 ```
 `PROMPT_VERSION=v1|v2|v3|v4` selects the system prompt for the demo and the
 API as well.
@@ -146,7 +147,7 @@ API as well.
 | `src/schema.py` | Pydantic `QueryResponse` + strict `submit_answer` schema |
 | `src/pipeline.py` | Orchestration + the two pre-LLM failure-mode handlers |
 | `app/main.py` | FastAPI service, status→HTTP-code mapping |
-| `scripts/` | `demo.py`, `run_eval.py` |
+| `scripts/` | `demo.py`, `run_eval.py`, `compare_evals.py` |
 | `tests/` | Unit tests, all green, no network needed |
 
 ## Safety / scope

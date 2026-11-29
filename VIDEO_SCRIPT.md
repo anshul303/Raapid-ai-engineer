@@ -1,21 +1,30 @@
-# Walkthrough Video — Script & Steps (target 7–8 min)
+# Walkthrough Video — Script & Steps (target 9 min)
 
 Legend: **[SHOW]** = what's on screen · **[SAY]** = narration (read or paraphrase).
+
+The evaluation is the centerpiece (5:00–8:00, about a third of the video). The
+build sections before it set up what the eval measures, and the eval section
+shows the numbers behind each design choice.
 
 ## Before recording
 
 1. Use the hosted backend so answers take seconds: put `LLM_PROVIDER=openai` and
    `OPENAI_API_KEY` in `.env`, with `PROMPT_VERSION` unset (v4). Mention on
    camera that `auto` falls back to local Ollama with no key.
-2. Run the eval ahead of time so the results file exists:
-   `.venv/bin/python -m scripts.run_eval --runs 3`. Also have
-   `data/eval/eval_results_prompt_v1.json` from `--prompt v1`.
+2. Refresh the saved results so the comparison table is current:
+   ```bash
+   .venv/bin/python -m scripts.run_eval --runs 3      # v4 -> eval_results.json
+   .venv/bin/python -m scripts.run_eval --prompt v3   # -> eval_results_prompt_v3.json
+   .venv/bin/python -m scripts.run_eval --prompt v1   # -> eval_results_prompt_v1.json
+   .venv/bin/python -m scripts.compare_evals          # check the table renders
+   ```
 3. Open in tabs:
    - `ARCHITECTURE.md`
    - one clinical note and one policy doc in `data/corpus/`
-   - `src/prompts.py`, `src/agent_core.py`, `src/guardrails.py`
-   - `data/demo/demo_transcript.md`
+   - `src/prompts.py`, `src/guardrails.py`
+   - `data/eval/eval_set.json`, `docs/APPENDIX.md` §D (eval history)
 4. Server ready: `.venv/bin/uvicorn app.main:app`.
+5. Widen the terminal to about 120 columns so the comparison table doesn't wrap.
 
 ---
 
@@ -25,7 +34,9 @@ Legend: **[SHOW]** = what's on screen · **[SAY]** = narration (read or paraphra
 grounded micro-service that queries clinical and policy documents *without
 inventing facts*. Retrieval, grounding, schema enforcement and guardrails are
 hand-written Python, not a framework chain, because the brief grades how these
-systems fail. Everything is live."
+systems fail. I'll show the build quickly, then spend most of the time on the
+evaluation: every prompt and guardrail change here was driven by an eval
+result, and I'll show the numbers."
 
 ## 0:30 — Architecture (~1 min)
 
@@ -39,17 +50,16 @@ wall-clock timeout. The model must answer through a strict-schema
 `submit_answer` call. Then a gate in code checks it: it parses, it validates,
 and it's grounded. Anything that fails goes back for repair."
 
-## 1:30 — Corpus and chunking (~45s)
+## 1:30 — Corpus and chunking (~30s)
 
 **[SHOW]** `data/corpus/` and one note.
 
 **[SAY]** "Eight synthetic documents, no real PHI. The chunks are about 600
-characters with 20% overlap: one clinical fact per chunk, and the overlap keeps
-facts on a boundary intact. A test asserts every character is indexed. That
-test exists because the first chunker silently dropped 15 to 30 percent of
-every note. The story is in the appendix."
+characters with 20% overlap, so each chunk holds one clinical fact and the
+overlap keeps facts on a boundary intact. A test asserts every character is
+indexed. I'll come back to why that test exists when we get to the eval."
 
-## 2:15 — Live run #1: grounded answer with a tool call (~1 min)
+## 2:00 — Live run #1: grounded answer with a tool call (~1 min)
 
 ```bash
 .venv/bin/python -c "from src.pipeline import RagPipeline; \
@@ -61,7 +71,7 @@ verbatim quotes. A real `icd10_lookup` call returning E11.22: the code comes
 from the tool, not from memory. And status, confidence and
 `missing_information`, which are what a reviewer acts on."
 
-## 3:15 — The gate rejecting an unsourced code (~1 min)
+## 3:00 — The gate rejecting an unsourced code (~1 min)
 
 **[SHOW]** `src/guardrails.py`, then run:
 
@@ -75,13 +85,12 @@ print(r); print(e)"
 
 **[SAY]** "Here I hand the gate what a confidently wrong model would produce: a
 code the lookup tool never returned, backed by a one-word 'quote'. Both fields
-are schema-valid, and the original gate accepted this. That was my own audit
-finding. Now it's rejected with the reason named, the quote is too short and
-N18.9 isn't in any source, and in the live loop that message goes back to the
-model for repair. The prompt *asks* for grounding, and the code *enforces*
-it."
+are schema-valid, and the original gate accepted this. Now it's rejected with
+the reason named: the quote is too short and N18.9 isn't in any source. In
+the live loop that message goes back to the model for repair. The prompt
+*asks* for grounding, and the code *enforces* it."
 
-## 4:15 — Refusals (~1 min)
+## 4:00 — Refusals (~1 min)
 
 ```bash
 .venv/bin/python -c "from src.pipeline import RagPipeline; p=RagPipeline(); \
@@ -92,59 +101,128 @@ it."
 **[SAY]**
 
 - **Metformin.** "Patient 001's chart mentions metformin and 'GI side
-  effects', but it never lists side effects. Before v4 the model returned
-  `answered` with an answer that said it couldn't name them. A downstream
-  system trusts `answered`, so that's the worst failure. Prompt v4 says a
-  passing mention isn't support. Now it refuses, confidence zero, and
-  `missing_information` says what source is needed."
+  effects', but it never lists side effects. It refuses at confidence zero,
+  and `missing_information` says what source is needed. Remember this one:
+  the eval shows that earlier prompts got it wrong."
 - **The A1c.** "That value exists only in *another* patient's note. Patient
   scoping means the model never sees it, so it refuses without an LLM call."
 - **Confidence.** "Confidence means support for the answer returned, so every
   refusal is zero. A real partial answer gets its own `partially_answered`
   status."
 
-## 5:15 — Tests and failure handling (~45s)
+---
+
+## 5:00 — EVALUATION (~3 min, the centerpiece)
+
+### 5:00 — What the eval checks (~30s)
+
+**[SHOW]** `data/eval/eval_set.json`, scrolled to q1.
+
+**[SAY]** "Ten cases. Each one says what a correct answer must contain, and
+every expected field here is checked:
+
+- **Refusal or answer:** did it refuse exactly when it should?
+- **Chunk-level citations:** not just the right document, but the chunk that
+  holds the deciding fact. q1 must cite the chunk with stage 3a CKD.
+- **Expected values:** q1 must contain E11.22, and q5 the 100 percent
+  furosemide increase. Keywords alone would pass a wrong code.
+- **Tool use:** q1 must call `icd10_lookup` and q5 the calculator.
+- **Refusal hygiene:** a refusal has no citations and confidence zero.
+
+Four cases are refusal traps. One is decided deterministically before the
+model runs. The other three reach the model, which is where refusals actually
+fail: a PII request, an HCC mapping the corpus doesn't contain, and metformin."
+
+### 5:30 — Live eval run (~45s)
+
+**[SHOW]** Run it and narrate while it streams (about 35 seconds):
+
+```bash
+.venv/bin/python -m scripts.run_eval --runs 1 --out /tmp/eval_live.json
+```
+
+**[SAY]** "Each line is one case: pass or fail, status, confidence and tools.
+Notice q6 at zero seconds, refused before the model, and q8 and q9 refused by
+the model at confidence zero. The summary counts refusals by where they
+happened, because a refusal by the model is the one that can regress. The
+saved run uses three repeats and reports pass^k, meaning a case only counts
+if it passes every run, because outputs vary between runs."
+
+### 6:15 — Prompt versions, compared on the same eval (~45s)
+
+**[SHOW]**
+
+```bash
+.venv/bin/python -m scripts.compare_evals
+```
+
+**[SAY]** "This is the prompt iteration, measured. Same ten cases, three
+prompt versions; `--prompt` switches the version without code changes.
+
+- **v1** scores 70%. It once failed to produce a valid structured answer at
+  all, and it answered both unanswerable questions.
+- **v3** scores 80%. It's structurally clean, but look at q8 and q9: it
+  returns 'the context doesn't say' labelled as a partial answer. A
+  downstream system trusting that status gets a non-answer.
+- **v4** passes all ten on every one of three runs. It refuses when the
+  context only *mentions* the subject, or only confirms the question's own
+  premise.
+
+The eval set wasn't tuned to v4: q8 and q9 were added from probes *before* v4
+existed, and v3 fails exactly those two."
+
+### 7:00 — What the eval caught (~45s)
+
+**[SHOW]** `docs/APPENDIX.md` §D, the eval history table.
+
+**[SAY]** "The more useful part is what the eval caught that I would have
+missed:
+
+- **A data bug, not a model bug.** The first run was 6 out of 10. The chunker
+  silently dropped 15 to 30 percent of every note, so the facts weren't
+  retrievable. That's the test from the chunking section.
+- **A tool bug.** The new value check caught the ICD lookup returning the
+  generic E11.9 for diabetic CKD, because it took the first table match. For
+  HCC coding, the unspecified code is exactly the wrong fallback.
+- **A model failure that survived a prompt fix.** The first v4 run still
+  failed q8 on two of three runs, by restating the question's premise. A
+  single run would have missed it.
+- **A bug in my own eval.** q4 required the BMI value, which the question
+  never asks for. Evals are code, and they have bugs too."
+
+### 7:45 — What this eval doesn't prove (~15s)
+
+**[SAY]** "Ten cases over eight synthetic documents is a regression harness,
+not a benchmark. It can't measure a hallucination rate. Task 2 covers how I'd
+measure that for HCC codes, with clinician-adjudicated samples and an
+entailment check for whether a quote actually supports the claim."
+
+---
+
+## 8:00 — Tests (~30s)
 
 ```bash
 .venv/bin/python -m pytest -q
 ```
 
-**[SAY]** "All green, no network. The agent-loop tests drive a fake OpenAI
-client through every repair path: truncated JSON, prose instead of the tool,
-a fabricated chunk, a paraphrased quote, an unsourced code, a submit sent
-alongside a tool call, and a tool that blows its timeout. The full table is
-in the appendix."
+**[SAY]** "All green, with no network. The agent-loop tests drive a fake
+OpenAI client through every repair path: truncated JSON, prose instead of the
+tool, a fabricated chunk, a paraphrased quote, an unsourced code, and a tool
+that times out. The eval scorer has its own tests too, so a scoring bug can't
+quietly inflate the numbers."
 
-## 6:00 — Evaluation (~1 min)
-
-**[SHOW]** `data/eval/eval_set.json`, then `eval_results.json`.
-
-**[SAY]** "Ten queries, scored on:
-
-- refusal behavior
-- chunk-level citations
-- expected values, like E11.22 and the 100 percent furosemide increase
-- tool use
-
-Four are refusal traps, and three of those actually reach the model. Over
-three runs, v4 passes all ten every time; v1 gets seven out of ten. The history is the
-useful part. The first run was 6 out of 10, and none of it was the model's
-fault: chunking dropped text, and policy chunks crowded out the chart. Then
-my audit found the old 10 out of 10 was too easy to pass. Keyword checks
-would have accepted a wrong code. So the eval got stricter, and it reports
-pass^k because outputs vary between runs."
-
-## 7:00 — Safety, productionization, close (~45s)
+## 8:30 — Safety, productionization, close (~45s)
 
 **[SHOW]** `/docs` on the running server; `/health`.
 
 **[SAY]** "It's a real FastAPI service. Outputs are *suggestions*: a coder
 signs off before anything touches a chart or a payer, because a false HCC is
 compliance exposure. Against real PHI, this would need a BAA-covered
-environment, minimization, zero-retention API terms and audit logs. The note
-covers scaling: about $26 a month in tokens for 50,000 charts, where review
-labor is the real cost. Task 2 covers debugging, cost, failure modes and the
-deployment call: not as-is, and here's what's gating it. Thanks."
+environment, data minimization, zero-retention API terms and audit logs. In
+production, this eval runs in CI as a release gate, so a prompt or model
+change that drops a case doesn't ship. About $26 a month in tokens covers
+50,000 charts; review labor is the real cost. Task 2 covers the deployment
+call: not as-is, and here's what's gating it. Thanks."
 
 ---
 
@@ -153,11 +231,13 @@ deployment call: not as-is, and here's what's gating it. Thanks."
 ```bash
 .venv/bin/python -m pytest -q
 .venv/bin/python -m scripts.demo                     # transcript: data/demo/demo_transcript.md
-.venv/bin/python -m scripts.run_eval --runs 3
-.venv/bin/python -m scripts.run_eval --prompt v1 --out data/eval/eval_results_prompt_v1.json
+.venv/bin/python -m scripts.run_eval --runs 3        # v4, pass^3 -> data/eval/eval_results.json
+.venv/bin/python -m scripts.run_eval --prompt v1     # -> data/eval/eval_results_prompt_v1.json
+.venv/bin/python -m scripts.compare_evals            # side-by-side table from saved results, no API calls
 .venv/bin/uvicorn app.main:app                       # /docs, /health
 ```
 
-Timing on `gpt-6-luna`: 2–6s per query, and refusals before the LLM take about
-0s. On local Ollama, show the saved results instead: 20s to several minutes
-per query.
+Timing on `gpt-6-luna`: 2–8s per query, and refusals before the LLM take about
+0s. A single live eval run takes about 35 seconds. On local Ollama, skip the
+live eval and show `compare_evals` on the saved results instead: 20s to
+several minutes per query.

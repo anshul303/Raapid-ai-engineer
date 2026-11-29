@@ -72,7 +72,7 @@ any version with `PROMPT_VERSION=v1|v2|v3|v4`, or with
   - Real partial answers use `partially_answered`.
   - Every code and number must come from a chunk or a tool result.
 
-Measured effect on the same 10-case eval: v1 70% (q2 ended in `error_invalid_output`; q8, q9 not refused), v3 80% (q8, q9 given as non-answer partials), v4 100% over 3 runs.
+Measured effect on the same 10-case eval: v1 70% in each of two runs (one case ended in `error_invalid_output` each time, q2 in one run and q4 in the other; q8, q9 not refused in both), v3 80% (q8, q9 given as non-answer partials), v4 100% over 3 runs.
 
 ## D. Eval history
 
