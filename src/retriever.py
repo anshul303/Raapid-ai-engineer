@@ -39,7 +39,8 @@ class VectorStore:
     ) -> List[Tuple[Chunk, float]]:
         """Top-k chunks by cosine similarity, with two structural rules.
 
-        1. Patient scoping. If the query names a patient ("patient 003"), other
+        1. Patient scoping. If the query names exactly one patient ("patient
+           003", "pt 3", "patient #3", "patient no. 3"), other
            patients' notes are removed from the candidate set entirely, and up
            to `max_per_document` slots are reserved for the named patient's own
            note. Clinical questions are always about one chart: showing the
@@ -85,7 +86,13 @@ class VectorStore:
         return selected
 
 
-_QUERY_PATIENT = re.compile(r"\bpatient\s*#?\s*(\d{1,6})\b", re.IGNORECASE)
+# "patient 2", "patient #3", "patient no. 4", "patient number 4", "pt 2",
+# "pt. 002", "Pt#5". The leading \b keeps "pt" inside a word ("opt 3",
+# "script 2") from matching.
+_QUERY_PATIENT = re.compile(
+    r"\b(?:patient|pt\.?)\s*(?:#|no\.?|num(?:ber)?\.?)?\s*#?\s*(\d{1,6})\b",
+    re.IGNORECASE,
+)
 _DOC_PATIENT = re.compile(r"patient_(\d+)$")
 
 

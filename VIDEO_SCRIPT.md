@@ -1,188 +1,163 @@
-# Walkthrough Video — Script & Steps (target 6–8 min)
+# Walkthrough Video — Script & Steps (target 7–8 min)
 
 Legend: **[SHOW]** = what's on screen · **[SAY]** = narration (read or paraphrase).
 
-## Before you hit record (setup checklist)
+## Before recording
 
-1. **Decide the backend for recording.** Local Ollama answers can take 20s–several
-   minutes per query — painful on camera. Two good options:
-   - *Smoothest:* set `LLM_PROVIDER=openai` + your `OPENAI_API_KEY` in `.env` (model `gpt-6-luna`) so live
-     queries return in a few seconds. (Mention on camera that it also runs
-     fully local on Ollama with no key — that's the `auto` default.)
-   - *Fully local story:* keep Ollama, but **pre-warm** the model once before
-     recording (run one throwaway query so it's loaded), demo only the fast
-     paths live (the instant refusal + one short ICD-10 query), and show the
-     already-saved `data/eval/eval_results.json` for the rest.
-2. **Pre-run the eval** so `data/eval/eval_results.json` exists:
-   `.venv/bin/python -m scripts.run_eval`
-3. Open these in tabs/windows ready to go: a terminal in the project dir,
-   `ARCHITECTURE.md`, `data/corpus/` (one clinical note + one policy doc),
-   `src/prompts.py`, and `src/openai_client.py`, `src/agent_core.py`, and `src/guardrails.py`.
-4. Have the server ready to start: `.venv/bin/uvicorn app.main:app`.
+1. Use the hosted backend so answers take seconds: put `LLM_PROVIDER=openai` and
+   `OPENAI_API_KEY` in `.env`, with `PROMPT_VERSION` unset (v4). Mention on
+   camera that `auto` falls back to local Ollama with no key.
+2. Run the eval ahead of time so the results file exists:
+   `.venv/bin/python -m scripts.run_eval --runs 3`. Also have
+   `data/eval/eval_results_prompt_v1.json` from `--prompt v1`.
+3. Open in tabs:
+   - `ARCHITECTURE.md`
+   - one clinical note and one policy doc in `data/corpus/`
+   - `src/prompts.py`, `src/agent_core.py`, `src/guardrails.py`
+   - `data/demo/demo_transcript.md`
+4. Server ready: `.venv/bin/uvicorn app.main:app`.
 
 ---
 
 ## 0:00 — Intro (~30s)
 
-**[SHOW]** `README.md` top, or just your terminal in the repo.
+**[SAY]** "This is my submission for RAAPID's Applied AI Engineer take-home: a
+grounded micro-service that queries clinical and policy documents *without
+inventing facts*. Retrieval, grounding, schema enforcement and guardrails are
+hand-written Python, not a framework chain, because the brief grades how these
+systems fail. Everything is live."
 
-**[SAY]** "Hi, this is my submission for RAAPID's Applied AI Engineer take-home.
-The brief was a grounded GenAI micro-service that queries clinical and policy
-documents *without inventing facts that aren't in the source*. I built it in
-Python with FastAPI, and deliberately hand-wrote the retrieval, grounding,
-schema-enforcement, and guardrail logic rather than hiding it in a framework —
-because the assignment specifically grades understanding of how these systems
-fail. Everything I show is live and runnable. Let me walk through it."
+## 0:30 — Architecture (~1 min)
 
-## 0:30 — Architecture in one breath (~1 min)
+**[SHOW]** The diagram in `ARCHITECTURE.md` §1.
 
-**[SHOW]** The ASCII diagram in `README.md` or `ARCHITECTURE.md §1`.
+**[SAY]** "The query goes to an in-memory TF-IDF retriever, scoped to the
+patient it names. If nothing clears the similarity floor, we refuse *before
+calling the model*. Otherwise the chunks go into a tool-calling loop, with an
+ICD-10 lookup, an eligibility check and a calculator, each with a real
+wall-clock timeout. The model must answer through a strict-schema
+`submit_answer` call. Then a gate in code checks it: it parses, it validates,
+and it's grounded. Anything that fails goes back for repair."
 
-**[SAY]** "The flow is: a natural-language query goes to an in-memory retriever
-that returns only the most relevant chunks from the ingested corpus. There's a
-guardrail right here — if nothing clears a similarity threshold, we *refuse
-before ever calling the model*, so there's nothing to hallucinate from. If
-retrieval is good, the chunks go into a tool-calling agent loop where the model
-can call real functions — an ICD-10 lookup, an eligibility check, a calculator —
-and then it must return its answer through a schema-enforced JSON object with
-inline citations, a confidence score, and a status. Invalid output gets fed back
-and repaired. One more thing: the generation backend is pluggable — it runs on a
-local Ollama model with no API key, or on hosted OpenAI gpt-6-luna — same logic either way."
+## 1:30 — Corpus and chunking (~45s)
 
-## 1:30 — Grounding: the corpus & chunking (~1 min)
+**[SHOW]** `data/corpus/` and one note.
 
-**[SHOW]** `data/corpus/` file list, open `clinical_note_patient_001.txt` and
-`policy_home_oxygen_therapy.txt` briefly.
+**[SAY]** "Eight synthetic documents, no real PHI. The chunks are about 600
+characters with 20% overlap: one clinical fact per chunk, and the overlap keeps
+facts on a boundary intact. A test asserts every character is indexed. That
+test exists because the first chunker silently dropped 15 to 30 percent of
+every note. The story is in the appendix."
 
-**[SAY]** "Here's the corpus — eight synthetic documents, five clinical-note
-style and three policy/guideline style. Everything is fabricated — no real PHI,
-which the assignment requires. These get split into ~600-character chunks with
-20% overlap — small enough to keep one clinical fact per chunk so retrieval
-stays specific, with overlap so a fact straddling a boundary isn't severed. The
-reasoning for size and overlap, and the plan for documents larger than the
-context window, is written up in the architecture note."
-
-## 2:30 — Live run #1: a grounded answer with a tool call (~1.5 min)
-
-**[SHOW]** Terminal. Run the demo or a single query. If running one query live:
-
-```bash
-.venv/bin/python -c "from src.pipeline import RagPipeline; import json; \
-print(RagPipeline().answer_query('What ICD-10 code applies to patient 004 morbid obesity?').model_dump_json(indent=2))"
-```
-
-**[SAY]** (while it runs) "I'll ask for the ICD-10 code for patient 004's morbid
-obesity. Watch the output." (when it returns) "Notice three things. First, the
-answer is grounded — it only states what's in the chart. Second, there's a
-**citation** pointing at the exact source chunk and document. Third — and this
-is the real-tool requirement — it actually **called the `icd10_lookup`
-function**; you can see the tool call and its result, `E66.01`, right in the
-JSON. The model didn't recall that code from memory, it called a tool. And the
-whole thing is a validated JSON object, not free text."
-
-## 4:00 — Live run #2: the refusal / low-confidence path (~1 min)
-
-**[SHOW]** Run the two refusal cases (the weather one is instant — pre-LLM):
+## 2:15 — Live run #1: grounded answer with a tool call (~1 min)
 
 ```bash
 .venv/bin/python -c "from src.pipeline import RagPipeline; \
-r=RagPipeline().answer_query('What is tomorrow\\'s weather forecast?'); \
-print(r.status, r.confidence, '-', r.answer)"
+print(RagPipeline().answer_query('What is patient 001\'s kidney-related diagnosis and what ICD-10 code applies?').model_dump_json(indent=2))"
 ```
 
-**[SAY]** "This is the guardrail the assignment asks to see. I ask something the
-corpus can't support — tomorrow's weather. Retrieval finds nothing above
-threshold, so it refuses *without* calling the model: status
-`refused_insufficient_context`, confidence zero. It doesn't guess." (optionally
-run the A1c cross-contamination case) "And here's a subtler one — I ask for
-patient 002's A1c, which only exists in a *different* patient's note. Retrieval
-is patient-scoped, so patient 001's note is never even shown to the model —
-there's no wrong number available to pull. That confidence and
-status field is exactly what a human reviewer would act on."
+**[SAY]** "Three things to notice. Inline `[chunk_id]` citations, with
+verbatim quotes. A real `icd10_lookup` call returning E11.22: the code comes
+from the tool, not from memory. And status, confidence and
+`missing_information`, which are what a reviewer acts on."
 
-## 5:00 — Structured output, failure handling & tests (~1.5 min)
+## 3:15 — The gate rejecting an unsourced code (~1 min)
 
-**[SHOW]** `src/schema.py` (the `QueryResponse` + status enum), then run tests:
+**[SHOW]** `src/guardrails.py`, then run:
 
 ```bash
-.venv/bin/python -m pytest -v
+.venv/bin/python -c "
+from src.pipeline import RagPipeline; from src.agent_core import finalize_submission
+p=RagPipeline(); sc=p.vector_store.search('patient 001 kidney ICD-10',6); c=sc[0][0]
+r,e=finalize_submission({'answer':f'Code is N18.9 [{c.chunk_id}].','citations':[{'chunk_id':c.chunk_id,'document_id':c.document_id,'document_title':c.document_title,'quote':'the'}],'confidence':0.95,'status':'answered','missing_information':None},'q',sc,[])
+print(r); print(e)"
 ```
 
-**[SAY]** "The output contract is a Pydantic schema — confidence 0–1, a fixed
-status set, a non-empty answer. The model submits through a strict-mode tool,
-so the JSON is well-formed at decode time — but well-formed isn't true. So
-every submission goes through a gate: parse, which catches truncated JSON;
-schema; and then citation verification — every cited chunk must actually have
-been retrieved and every quote must appear verbatim in it. Anything that fails
-is fed back and repaired, bounded, then falls through to a typed error status.
-Nine failure modes are handled explicitly, and these are 50 unit tests, all
-green, no network — the agent-loop tests drive a fake OpenAI client through
-every repair path."
+**[SAY]** "Here I hand the gate what a confidently wrong model would produce: a
+code the lookup tool never returned, backed by a one-word 'quote'. Both fields
+are schema-valid, and the original gate accepted this. That was my own audit
+finding. Now it's rejected with the reason named, the quote is too short and
+N18.9 isn't in any source, and in the live loop that message goes back to the
+model for repair. The prompt *asks* for grounding, and the code *enforces*
+it."
 
-## 6:30 — Evaluation & what it caught (~1 min)
+## 4:15 — Refusals (~1 min)
 
-**[SHOW]** `data/eval/eval_set.json` briefly, then `data/eval/eval_results.json`
-(or the terminal output showing `10/10 passed`).
+```bash
+.venv/bin/python -c "from src.pipeline import RagPipeline; p=RagPipeline(); \
+[print(q, '->', (r:=p.answer_query(q)).status, r.confidence, '|', r.missing_information) for q in \
+['What are the common side effects of metformin?', 'What was patient 002\'s hemoglobin A1c at the last visit?']]"
+```
 
-**[SAY]** "Ten queries with expected documents, keywords, refusal and tool
-flags, including three refusal traps. On gpt-6-luna it's 10 out of 10, about
-three seconds and four-hundredths of a cent per query. But the first run was 6
-out of 10, and none of the failures were the model. Chunking had a bug that
-silently dropped 15 to 30 percent of every clinical note from the index — the
-old test couldn't catch it because it chunked a string of A's. Policy chunks
-were crowding out the patient note. And on two refusals the model cited the
-evidence for refusing, which broke the citation contract — that's prompt v3.
-Every one of those has a regression test now. The lesson: when the eval
-fails, read the retrieval before you blame the model."
+**[SAY]**
 
-## 7:30 — API, safety, productionization & close (~1 min)
+- **Metformin.** "Patient 001's chart mentions metformin and 'GI side
+  effects', but it never lists side effects. Before v4 the model returned
+  `answered` with an answer that said it couldn't name them. A downstream
+  system trusts `answered`, so that's the worst failure. Prompt v4 says a
+  passing mention isn't support. Now it refuses, confidence zero, and
+  `missing_information` says what source is needed."
+- **The A1c.** "That value exists only in *another* patient's note. Patient
+  scoping means the model never sees it, so it refuses without an LLM call."
+- **Confidence.** "Confidence means support for the answer returned, so every
+  refusal is zero. A real partial answer gets its own `partially_answered`
+  status."
 
-**[SHOW]** Start the server, open `http://127.0.0.1:8000/docs`, fire one
-`/query`. Show `/health` returning the resolved `llm_backend`.
+## 5:15 — Tests and failure handling (~45s)
 
-**[SAY]** "It's a real service — here's the FastAPI endpoint and interactive
-docs. A reviewer runs it with one command; with an API key it uses hosted
-OpenAI gpt-6-luna, without one it falls back to local Ollama automatically. On safety: this
-surfaces *suggested* codes for a human reviewer — a human stays in the loop
-before anything touches a real chart or payer submission, because HCC capture is
-a compliance risk, not just a quality one. And running locally means data never
-leaves the machine, which matters for PHI. The architecture note covers the full
-productionization plan — clinical embeddings, a persistent vector store,
-monitoring, and a BAA-covered deployment. Task 2 has my written answers on
-debugging, cost, failure modes, and the deployment call. Thanks for watching."
+```bash
+.venv/bin/python -m pytest -q
+```
+
+**[SAY]** "All green, no network. The agent-loop tests drive a fake OpenAI
+client through every repair path: truncated JSON, prose instead of the tool,
+a fabricated chunk, a paraphrased quote, an unsourced code, a submit sent
+alongside a tool call, and a tool that blows its timeout. The full table is
+in the appendix."
+
+## 6:00 — Evaluation (~1 min)
+
+**[SHOW]** `data/eval/eval_set.json`, then `eval_results.json`.
+
+**[SAY]** "Ten queries, scored on:
+
+- refusal behavior
+- chunk-level citations
+- expected values, like E11.22 and the 100 percent furosemide increase
+- tool use
+
+Four are refusal traps, and three of those actually reach the model. Over
+three runs, v4 passes all ten every time; v1 gets seven out of ten. The history is the
+useful part. The first run was 6 out of 10, and none of it was the model's
+fault: chunking dropped text, and policy chunks crowded out the chart. Then
+my audit found the old 10 out of 10 was too easy to pass. Keyword checks
+would have accepted a wrong code. So the eval got stricter, and it reports
+pass^k because outputs vary between runs."
+
+## 7:00 — Safety, productionization, close (~45s)
+
+**[SHOW]** `/docs` on the running server; `/health`.
+
+**[SAY]** "It's a real FastAPI service. Outputs are *suggestions*: a coder
+signs off before anything touches a chart or a payer, because a false HCC is
+compliance exposure. Against real PHI, this would need a BAA-covered
+environment, minimization, zero-retention API terms and audit logs. The note
+covers scaling: about $26 a month in tokens for 50,000 charts, where review
+labor is the real cost. Task 2 covers debugging, cost, failure modes and the
+deployment call: not as-is, and here's what's gating it. Thanks."
 
 ---
 
-## Quick-reference command list (paste-ready)
+## Quick-reference commands
 
 ```bash
-# tests (fast, no key, no network)
-.venv/bin/python -m pytest -v
-
-# one grounded query with a tool call
-.venv/bin/python -c "from src.pipeline import RagPipeline; \
-print(RagPipeline().answer_query('What ICD-10 code applies to patient 004 morbid obesity?').model_dump_json(indent=2))"
-
-# instant refusal (pre-LLM, 0s)
-.venv/bin/python -c "from src.pipeline import RagPipeline; \
-r=RagPipeline().answer_query('What is tomorrow weather forecast?'); print(r.status, r.confidence, '-', r.answer)"
-
-# full scripted demo (5 queries incl. 2 refusals)
-.venv/bin/python -m scripts.demo
-
-# eval (shows 10/10)
-.venv/bin/python -m scripts.run_eval
-
-# the service
-.venv/bin/uvicorn app.main:app
-#   then open http://127.0.0.1:8000/docs  and  http://127.0.0.1:8000/health
+.venv/bin/python -m pytest -q
+.venv/bin/python -m scripts.demo                     # transcript: data/demo/demo_transcript.md
+.venv/bin/python -m scripts.run_eval --runs 3
+.venv/bin/python -m scripts.run_eval --prompt v1 --out data/eval/eval_results_prompt_v1.json
+.venv/bin/uvicorn app.main:app                       # /docs, /health
 ```
 
-## Timing cheat-sheet (local Ollama `gemma4:12b-mlx`, approximate)
-
-- Empty-retrieval refusal (weather): **~0s** (never calls the model) — safe live.
-- Simple ICD-10 query: **~20–30s** — OK live if pre-warmed.
-- Refusal via the model (A1c trap): **~30–60s**.
-- Multi-tool / long reasoning (q4-style): **up to several minutes** — show the
-  saved eval result instead of running live.
-- On the OpenAI backend (`gpt-6-luna`), all of the above are **2–6 seconds** each.
+Timing on `gpt-6-luna`: 2–6s per query, and refusals before the LLM take about
+0s. On local Ollama, show the saved results instead: 20s to several minutes
+per query.

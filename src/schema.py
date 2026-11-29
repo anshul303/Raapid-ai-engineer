@@ -29,11 +29,14 @@ class Usage(BaseModel):
 
 
 # NOTE: this Literal is the schema's guardrail surface. "answered" is the only
-# status that should be trusted as a grounded clinical/policy answer by a
-# downstream consumer; every other value is a distinct, explicit failure mode
-# rather than an exception bubbling up as free text.
+# status that should be trusted as a complete grounded clinical/policy answer by
+# a downstream consumer. "partially_answered" is grounded but incomplete: the
+# gap is named in missing_information and a human should review it. Every other
+# value is a distinct, explicit failure mode rather than an exception bubbling
+# up as free text.
 Status = Literal[
     "answered",
+    "partially_answered",
     "refused_insufficient_context",
     "refused_out_of_scope",
     "error_invalid_output",
@@ -48,7 +51,14 @@ class QueryResponse(BaseModel):
     )
     citations: List[Citation] = Field(default_factory=list)
     tool_calls: List[ToolInvocation] = Field(default_factory=list)
-    confidence: float = Field(ge=0.0, le=1.0)
+    confidence: float = Field(
+        ge=0.0,
+        le=1.0,
+        description=(
+            "How well the retrieved context supports the returned answer (0-1). Always 0.0 for "
+            "refusals and errors: there is no answer to support."
+        ),
+    )
     status: Status
     missing_information: Optional[str] = Field(
         default=None,
@@ -86,6 +96,7 @@ SUBMIT_ANSWER_INPUT_SCHEMA = {
             "type": "string",
             "enum": [
                 "answered",
+                "partially_answered",
                 "refused_insufficient_context",
                 "refused_out_of_scope",
             ],

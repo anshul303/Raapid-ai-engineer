@@ -3,7 +3,7 @@ import time
 from src import config
 from src.chunking import chunk_corpus
 from src.corpus import load_corpus
-from src.guardrails import blended_confidence, is_retrieval_sufficient
+from src.guardrails import ANSWERING_STATUSES, blended_confidence, is_retrieval_sufficient
 from src.llm import LLMUnavailableError, generate
 from src.retriever import VectorStore
 from src.schema import QueryResponse, Usage
@@ -56,13 +56,17 @@ class RagPipeline:
                 missing_information=str(exc),
             )
 
-        # For grounded answers, down-weight the model's self-reported confidence
-        # by how strongly the context was actually retrieved, so a model that is
-        # confidently wrong about weakly-retrieved text can't produce a
-        # misleadingly high score. Refusal/error statuses keep their own
-        # confidence semantics (confidence that refusing was the right call).
-        if response.status == "answered":
+        # confidence has one meaning everywhere: how well the retrieved context
+        # supports the returned answer. A refusal returns no answer, so it is
+        # 0.0 whether it was decided before the LLM or by the model. (The
+        # model's own number on a refusal meant "I'm sure refusing is right",
+        # which read as the opposite signal to a reviewer filtering on it.)
+        if response.status.startswith("refused_"):
+            response.confidence = 0.0
+        elif response.status in ANSWERING_STATUSES:
+            # Down-weight the model's self-report by how strongly the context
+            # was actually retrieved, and scale partial answers down.
             top_score = scored_chunks[0][1]
-            is_partial = bool((response.missing_information or "").strip())
+            is_partial = response.status == "partially_answered"
             response.confidence = blended_confidence(top_score, response.confidence, is_partial)
         return response

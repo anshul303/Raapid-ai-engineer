@@ -21,7 +21,7 @@ from src.agent_core import (
     run_domain_tool,
 )
 from src.chunking import Chunk
-from src.prompts import SYSTEM_PROMPT_V3, build_user_message
+from src.prompts import build_user_message, get_system_prompt
 from src.schema import QueryResponse, ToolInvocation, Usage
 
 OLLAMA_TOOLS = [
@@ -62,7 +62,7 @@ def generate(query: str, scored_chunks: List[Tuple[Chunk, float]], client=None) 
         client = ollama.Client(host=config.OLLAMA_HOST)
 
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT_V3},
+        {"role": "system", "content": get_system_prompt()},
         {"role": "user", "content": build_user_message(query, scored_chunks)},
     ]
     tool_calls_made: List[ToolInvocation] = []

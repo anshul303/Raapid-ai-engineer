@@ -1,7 +1,11 @@
 import ast
+import concurrent.futures
 import hashlib
 import operator
-from typing import Any, Dict
+import time
+from typing import Any, Callable, Dict, Optional
+
+from src import config
 
 
 class ToolError(Exception):
@@ -10,6 +14,32 @@ class ToolError(Exception):
 
 class ToolTimeoutError(ToolError):
     pass
+
+
+# --- Wall-clock timeout -------------------------------------------------------
+
+_TOOL_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="tool")
+
+
+def call_with_timeout(fn: Callable[..., Any], *args: Any, timeout_s: Optional[float] = None) -> Any:
+    """Run a tool with a hard wall-clock budget (default config.TOOL_TIMEOUT_SECONDS,
+    read at call time) and raise ToolTimeoutError if it doesn't answer in time.
+
+    This bounds the *request's* latency, not the tool's: Python can't kill the
+    worker thread, so a hung call keeps running in the background until it
+    returns on its own. A production version would run tools out-of-process
+    (or rely on the client library's own socket/request timeout) so the work
+    is actually cancelled.
+    """
+    t = config.TOOL_TIMEOUT_SECONDS if timeout_s is None else timeout_s
+    future = _TOOL_EXECUTOR.submit(fn, *args)
+    try:
+        return future.result(timeout=t)
+    except concurrent.futures.TimeoutError as exc:
+        future.cancel()  # no-op if already running; drops it if still queued
+        name = getattr(fn, "__name__", "")
+        label = name if name and name != "<lambda>" else "tool call"
+        raise ToolTimeoutError(f"{label} did not respond within {t}s") from exc
 
 
 # --- Mock ICD-10 lookup -----------------------------------------------------
@@ -40,9 +70,14 @@ def icd10_lookup(condition: str) -> Dict[str, Any]:
     if key in _ICD10_TABLE:
         return {"condition": condition, "icd10_code": _ICD10_TABLE[key], "match": "exact"}
 
-    for known_condition, code in _ICD10_TABLE.items():
-        if known_condition in key or key in known_condition:
-            return {"condition": condition, "icd10_code": code, "match": "fuzzy", "matched_entry": known_condition}
+    # Most specific entry wins. Taking the first hit in table order mapped
+    # "type 2 diabetes with diabetic chronic kidney disease" to the generic
+    # E11.9 instead of E11.22 (found in a live v4 run) -- for HCC coding, the
+    # unspecified code is exactly the wrong fallback.
+    candidates = [k for k in _ICD10_TABLE if k in key or key in k]
+    if candidates:
+        best = max(candidates, key=len)
+        return {"condition": condition, "icd10_code": _ICD10_TABLE[best], "match": "fuzzy", "matched_entry": best}
 
     return {"condition": condition, "icd10_code": None, "match": "not_found"}
 
@@ -53,12 +88,14 @@ def icd10_lookup(condition: str) -> Dict[str, Any]:
 def eligibility_check(payer: str, member_id: str) -> Dict[str, Any]:
     """Mock payer eligibility check.
 
-    A specific member_id value is reserved to deterministically simulate a
-    downstream timeout, so the failure-handling path is exercisable in tests
-    and the live demo without depending on real network flakiness.
+    member_id "TIMEOUT" deterministically simulates a slow downstream: the
+    call sleeps for 3x the tool budget and then returns normally. Nothing here
+    raises a timeout -- the wall-clock wrapper (call_with_timeout) has to
+    catch it, which is what makes the failure path real, and exercisable in
+    tests and the live demo without depending on real network flakiness.
     """
     if member_id.strip().upper() == "TIMEOUT":
-        raise ToolTimeoutError(f"Eligibility check for member {member_id} timed out after 10s")
+        time.sleep(config.TOOL_TIMEOUT_SECONDS * 3)
 
     digest = hashlib.sha256(f"{payer}:{member_id}".encode("utf-8")).hexdigest()
     is_active = int(digest[:2], 16) % 2 == 0

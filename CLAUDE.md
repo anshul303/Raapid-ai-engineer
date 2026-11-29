@@ -1,6 +1,7 @@
 # RAAPID Take-Home — Applied AI Engineer
 
-This repo is the submission for RAAPID's Applied AI Engineer take-home assignment. Source PDF: `project info/RAAPID_Applied_AI_Engineer_Take_Home_Assignment (1).pdf`. This is a job-application deliverable — treat it as portfolio-quality, not a throwaway script.
+This repo is the submission for RAAPID's Applied AI Engineer take-home assignment. Source PDF: `project info/RAAPID_Applied_AI_Engineer_Take_Home_Assignment (1).pdf`.
+Markdown transcription (read this instead of the PDF): `project info/PROBLEM_STATEMENT.md`. This is a job-application deliverable — treat it as portfolio-quality, not a throwaway script.
 
 ## Task 1 — Build (grounded RAG microservice)
 

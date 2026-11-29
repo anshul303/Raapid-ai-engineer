@@ -30,6 +30,7 @@ class QueryRequest(BaseModel):
 
 _STATUS_HTTP_CODE = {
     "answered": 200,
+    "partially_answered": 200,
     "refused_insufficient_context": 200,
     "refused_out_of_scope": 200,
     "error_invalid_output": 502,

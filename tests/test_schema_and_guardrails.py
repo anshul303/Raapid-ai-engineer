@@ -49,9 +49,14 @@ def test_blended_confidence_is_bounded():
     assert blended_confidence(0.5, 0.9) > blended_confidence(0.05, 0.2)
 
 
-def test_partial_answer_confidence_is_capped():
+def test_partial_answer_confidence_is_scaled_down():
     assert blended_confidence(0.5, 0.99, is_partial=True) <= 0.6
     assert blended_confidence(0.5, 0.99, is_partial=False) > 0.6
+
+
+def test_partially_answered_is_a_known_status():
+    r = QueryResponse(query="q", answer="a", confidence=0.4, status="partially_answered", missing_information="x")
+    assert r.status == "partially_answered"
 
 
 def test_empty_answer_is_rejected():

@@ -32,7 +32,7 @@ from src.agent_core import (
     run_domain_tool,
 )
 from src.chunking import Chunk
-from src.prompts import SYSTEM_PROMPT_V3, build_user_message
+from src.prompts import build_user_message, get_system_prompt
 from src.schema import QueryResponse, ToolInvocation, Usage
 
 OPENAI_TOOLS = [
@@ -88,6 +88,7 @@ def generate(query: str, scored_chunks: List[Tuple[Chunk, float]], client=None) 
             api_key=config.OPENAI_API_KEY, timeout=config.LLM_TIMEOUT_SECONDS, max_retries=0
         )
 
+    system_prompt = get_system_prompt()
     input_items: List[Dict[str, Any]] = [{"role": "user", "content": build_user_message(query, scored_chunks)}]
     tool_calls_made: List[ToolInvocation] = []
     usage = Usage(backend="openai", model=config.OPENAI_MODEL)
@@ -104,7 +105,7 @@ def generate(query: str, scored_chunks: List[Tuple[Chunk, float]], client=None) 
         response = _create_with_retries(
             client,
             model=config.OPENAI_MODEL,
-            instructions=SYSTEM_PROMPT_V3,
+            instructions=system_prompt,
             input=input_items,
             tools=OPENAI_TOOLS,
             max_output_tokens=config.LLM_MAX_OUTPUT_TOKENS,

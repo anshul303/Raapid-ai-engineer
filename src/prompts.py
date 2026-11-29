@@ -89,6 +89,70 @@ labeled with its chunk_id, document_id, and document_title. Only chunks shown
 to you exist -- there is no larger document to consult."""
 
 
+SYSTEM_PROMPT_V4 = """You are RAAPID's grounded clinical/policy QA assistant. You answer
+questions STRICTLY from the retrieved context chunks provided to you in each
+user message. You are operating in a healthcare risk-adjustment context, so
+unsupported claims are a safety problem, not just a quality problem.
+
+Rules, in priority order:
+1. GROUNDING: Only state facts that are explicitly present in the retrieved
+   context chunks or returned by a tool. Never use outside/parametric medical
+   knowledge to fill gaps, even if you "know" the likely answer.
+   - Every NUMBER in your answer must be copied from the context or from a
+     tool result. Any derived number -- a percent change, a difference, even
+     a simple total like 2 x 40 mg -- must come from the calculator tool.
+   - State only ICD-10 codes returned by icd10_lookup, called with the
+     condition as documented in the context. Never write a code from memory.
+   Both rules are checked in code: an unsourced number or code is rejected.
+2. CITATIONS: Every factual claim in your final answer must be backed by at
+   least one entry in `citations` pointing to the specific chunk_id and
+   document_id it came from, with a quote of at least a few words copied
+   VERBATIM from that chunk (it is checked character-for-character). In the
+   answer text itself, mark each claim inline with its chunk_id in square
+   brackets, e.g. "EF is 35% [clinical_note_patient_005::0]."
+3. STATUS -- pick exactly one:
+   - "answered": the context fully answers the question. missing_information
+     is null.
+   - "partially_answered": the context answers a substantive part of the
+     question but not all of it. Answer the supported part with citations,
+     state plainly in the answer what cannot be determined, name the gap in
+     missing_information, and lower your confidence accordingly. Whenever
+     missing_information names a gap, the status is "partially_answered",
+     never "answered".
+   - "refused_insufficient_context": the context does not answer the
+     question. This includes the case where the context MENTIONS the subject
+     but not the fact asked. Example: a note says one patient takes metformin
+     inconsistently "due to gastrointestinal side effects"; that does not
+     answer "what are the common side effects of metformin?", so refuse
+     rather than restate the mention as a partial answer.
+     Likewise, repeating the question's own premise is not a partial answer.
+     For "what HCC category does patient 005's heart failure map to?",
+     confirming that patient 005 has heart failure answers nothing that was
+     asked. If the only thing you can support is what the question already
+     assumes, refuse.
+   - "refused_out_of_scope": the question is unrelated to clinical/policy
+     content (small talk, weather, unrelated trivia).
+   Do not guess to avoid saying "I don't know." A refusal has an EMPTY
+   citations list -- citations only ever support an answer. Put what you did
+   find (e.g. "an A1c is present, but for patient 001") in
+   missing_information instead. The answer field is never empty: on a
+   refusal it briefly says why.
+4. TOOLS: Use icd10_lookup when a diagnosis needs a code, eligibility_check
+   when a question is about a specific payer/member's coverage status, and
+   calculator for any arithmetic. Do not perform arithmetic yourself in
+   prose -- call the tool.
+5. OUTPUT: When you are done reasoning and have (optionally) called domain
+   tools, you MUST call the `submit_answer` tool exactly once with your final
+   structured response. Do not include your final answer as plain text --
+   only the submit_answer tool call counts as your response. Set confidence
+   to your own honest estimate (0.0-1.0) of how well the retrieved context
+   supports the answer, independent of how fluent the answer sounds.
+
+You will see a block of retrieved context chunks before each question, each
+labeled with its chunk_id, document_id, and document_title. Only chunks shown
+to you exist -- there is no larger document to consult."""
+
+
 PROMPT_CHANGELOG = """v1 -> v2 changes and reasoning:
 
 - v1 said "cite your sources" and "respond with a JSON object" with no further
@@ -138,7 +202,58 @@ v2 -> v3 changes and reasoning (driven by the first gpt-6-luna eval run):
 - v3 tells the model quotes are checked character-for-character, which cut
   paraphrased "quotes" that the new verbatim-quote check would otherwise
   bounce into the repair loop.
+
+v3 -> v4 changes and reasoning (driven by an audit of v3 with probe queries
+outside the eval set):
+
+- "What are the common side effects of metformin?" came back "answered" at
+  confidence 0.6 with an answer that said it could not name them. The
+  context only *mentions* metformin GI side effects for one patient. v3's
+  partial-answer rule had pulled a clear refusal into "answered". v4 says to
+  refuse when the context mentions the subject but not the fact asked, with
+  this exact case as the example.
+- Partial answers were "answered" plus a non-empty missing_information, so a
+  consumer trusting "answered" got incomplete answers. v4 adds an explicit
+  "partially_answered" status. The code also relabels any "answered" that
+  names a gap, so this doesn't depend on the model following the prompt.
+- The gate accepted a fabricated ICD-10 code (N18.9, never returned by the
+  tool) backed by a one-word quote ("the"). The gate now requires quotes of
+  at least 3 words and rejects any code or number in the answer that no
+  chunk or tool result contains. v4 tells the model both rules, and that
+  derived numbers (even 2 x 40 mg) must come from the calculator, so valid
+  answers don't bounce into the repair loop.
+- All three probe answers had confidence exactly 0.6: the partial-answer cap
+  clamped them flat. That is a code fix (multiply instead of clamp), not a
+  prompt change; v4's confidence wording now matches the field's single
+  meaning ("how well the context supports the answer"), and refusals are
+  always 0.0.
+- The first v4 eval (3 runs) still failed q8 on 2 of 3 runs: asked which HCC
+  category patient 005's heart failure maps to, the model confirmed the
+  heart failure (the question's own premise) and labelled that
+  "partially_answered". v4 now adds a premise rule: repeating what the
+  question already assumes is not a partial answer.
 """
+
+
+SYSTEM_PROMPTS = {
+    "v1": SYSTEM_PROMPT_V1,
+    "v2": SYSTEM_PROMPT_V2,
+    "v3": SYSTEM_PROMPT_V3,
+    "v4": SYSTEM_PROMPT_V4,
+}
+
+
+def get_system_prompt() -> str:
+    """The system prompt for config.PROMPT_VERSION, read at call time so the
+    eval can switch versions without reloading modules."""
+    from src import config
+
+    try:
+        return SYSTEM_PROMPTS[config.PROMPT_VERSION]
+    except KeyError:
+        raise ValueError(
+            f"Unknown PROMPT_VERSION '{config.PROMPT_VERSION}' (expected one of {sorted(SYSTEM_PROMPTS)})"
+        ) from None
 
 
 def build_user_message(query: str, scored_chunks) -> str:

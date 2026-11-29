@@ -195,6 +195,22 @@ def test_refusal_with_citations_is_rejected():
     assert "a refusal must have an empty citations list" in _outputs_sent(client, 1)[0]["output"]
 
 
+def test_answered_with_gap_is_relabelled_partially_answered():
+    sub = json.loads(_submit().arguments)
+    sub["missing_information"] = "No prior echo to compare against."
+    client = FakeClient([[_call("submit_answer", sub, call_id="p")]])
+    out = generate("q", SCORED, client=client)
+    assert out.status == "partially_answered"
+    assert client.calls == 1  # relabelled in code, no repair round-trip
+
+
+def test_fabricated_number_is_rejected_and_repaired():
+    client = FakeClient([[_submit(answer="EF is 45% [clinical_note_patient_005::0].", call_id="bad")], [_submit()]])
+    out = generate("q", SCORED, client=client)
+    assert out.status == "answered"
+    assert "the number 45" in _outputs_sent(client, 1)[0]["output"]
+
+
 def test_answer_without_inline_marker_is_rejected():
     client = FakeClient([[_submit(answer="EF is 35%.")]] * 4)
     out = generate("q", SCORED, client=client)

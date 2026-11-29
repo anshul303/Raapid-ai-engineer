@@ -1,9 +1,13 @@
+import time
+
 import pytest
 
+from src.agent_core import run_domain_tool
 from src.tools import (
     ToolError,
     ToolTimeoutError,
     calculator,
+    call_with_timeout,
     eligibility_check,
     icd10_lookup,
 )
@@ -19,6 +23,13 @@ def test_icd10_fuzzy_match():
     out = icd10_lookup("diabetic chronic kidney disease, stage 3a")
     assert out["icd10_code"] == "E11.22"
     assert out["match"] == "fuzzy"
+
+
+def test_icd10_fuzzy_match_prefers_most_specific_entry():
+    # Regression: table-order matching returned E11.9 ("type 2 diabetes").
+    out = icd10_lookup("type 2 diabetes with diabetic chronic kidney disease")
+    assert out["icd10_code"] == "E11.22"
+    assert out["matched_entry"] == "diabetic chronic kidney disease"
 
 
 def test_icd10_not_found():
@@ -41,9 +52,26 @@ def test_calculator_division_by_zero():
         calculator("1/0")
 
 
-def test_eligibility_timeout_is_raised():
-    with pytest.raises(ToolTimeoutError):
-        eligibility_check("ACME Health", "TIMEOUT")
+def test_slow_eligibility_is_cut_off_by_wall_clock_timeout():
+    # The mock doesn't raise; it is merely slow. The wrapper must catch it.
+    started = time.perf_counter()
+    with pytest.raises(ToolTimeoutError, match="did not respond within"):
+        call_with_timeout(eligibility_check, "ACME Health", "TIMEOUT")
+    assert time.perf_counter() - started < 1.0
+
+
+def test_fast_call_through_timeout_wrapper_returns_normally():
+    out = call_with_timeout(eligibility_check, "ACME Health", "M12345")
+    assert out == eligibility_check("ACME Health", "M12345")
+
+
+def test_run_domain_tool_reports_timeout_as_error_result():
+    calls = []
+    content, is_error = run_domain_tool(
+        "eligibility_check", {"payer": "ACME", "member_id": "TIMEOUT"}, calls
+    )
+    assert is_error and "did not respond" in content
+    assert "did not respond" in calls[0].output["error"]
 
 
 def test_eligibility_is_deterministic():

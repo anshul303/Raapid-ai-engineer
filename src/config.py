@@ -21,6 +21,10 @@ OPENAI_MODEL = os.environ.get("OPENAI_MODEL", "gpt-6-luna")
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma4:12b-mlx")
 
+# Which system prompt the agent runs with (v1-v4, see src/prompts.py). Kept
+# switchable so the prompt iteration can be measured: run the eval per version.
+PROMPT_VERSION = os.environ.get("PROMPT_VERSION", "v4").strip().lower()
+
 # Chunking: character-based sliding window (see ARCHITECTURE.md for reasoning).
 CHUNK_SIZE_CHARS = int(os.environ.get("CHUNK_SIZE_CHARS", "600"))
 CHUNK_OVERLAP_CHARS = int(os.environ.get("CHUNK_OVERLAP_CHARS", "120"))
@@ -31,9 +35,13 @@ TOP_K = int(os.environ.get("TOP_K", "6"))
 # slots, so policy+patient questions see both sources.
 MAX_CHUNKS_PER_DOCUMENT = int(os.environ.get("MAX_CHUNKS_PER_DOCUMENT", "3"))
 MIN_SIMILARITY_THRESHOLD = float(os.environ.get("MIN_SIMILARITY_THRESHOLD", "0.12"))
-# An "answered" response that also reports missing_information is a partial
-# answer; its confidence can't exceed this (see guardrails.blended_confidence).
-PARTIAL_ANSWER_CONFIDENCE_CAP = float(os.environ.get("PARTIAL_ANSWER_CONFIDENCE_CAP", "0.6"))
+# A partially_answered response has its blended confidence multiplied by this
+# factor (see guardrails.blended_confidence). Multiplying, not clamping, keeps
+# a strong partial answer ranked above a weak one.
+PARTIAL_ANSWER_CONFIDENCE_FACTOR = float(os.environ.get("PARTIAL_ANSWER_CONFIDENCE_FACTOR", "0.6"))
+# A citation quote shorter than this many words is too short to prove anything
+# ("the" is verbatim in every chunk).
+MIN_QUOTE_WORDS = int(os.environ.get("MIN_QUOTE_WORDS", "3"))
 
 # LLM agent loop
 MAX_TOOL_TURNS = int(os.environ.get("MAX_TOOL_TURNS", "6"))
@@ -41,6 +49,7 @@ MAX_REPAIR_ATTEMPTS = int(os.environ.get("MAX_REPAIR_ATTEMPTS", "2"))
 LLM_MAX_RETRIES = int(os.environ.get("LLM_MAX_RETRIES", "3"))
 LLM_TIMEOUT_SECONDS = float(os.environ.get("LLM_TIMEOUT_SECONDS", "30"))
 LLM_MAX_OUTPUT_TOKENS = int(os.environ.get("LLM_MAX_OUTPUT_TOKENS", "1024"))
+TOOL_TIMEOUT_SECONDS = float(os.environ.get("TOOL_TIMEOUT_SECONDS", "2.0"))
 
 
 def resolve_provider() -> str:

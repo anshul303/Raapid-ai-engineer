@@ -1,6 +1,8 @@
+import pytest
+
 from src.chunking import chunk_corpus
 from src.corpus import load_corpus
-from src.retriever import VectorStore
+from src.retriever import VectorStore, patient_id_in_query
 
 
 def _store():
@@ -70,3 +72,43 @@ def test_patient_scoped_query_reserves_slots_for_that_chart():
         top_k=6,
     )
     assert any("denies active suicidal ideation" in c.text for c, _ in results)
+
+
+@pytest.mark.parametrize(
+    "query, expected",
+    [
+        ("What is patient 2's A1c?", 2),
+        ("patient #3 risk assessment", 3),
+        ("patient no. 4 BMI", 4),
+        ("patient number 4 BMI", 4),
+        ("Does pt 2 need oxygen?", 2),
+        ("pt. 002 oxygen", 2),
+        ("Pt#5 ejection fraction", 5),
+        ("PATIENT 005 and patient 5 again", 5),  # same id twice is still one patient
+    ],
+)
+def test_patient_id_forms_are_recognised(query, expected):
+    assert patient_id_in_query(query) == expected
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "opt 3 for the faster plan",
+        "run script 2 again",
+        "compare patient 001 and patient 002",  # two patients: no scoping
+        "what does the oxygen policy require?",
+    ],
+)
+def test_non_patient_numbers_do_not_scope(query):
+    assert patient_id_in_query(query) is None
+
+
+def test_pt_abbreviation_scopes_retrieval():
+    # Regression: "pt 2" used to slip past the scoping regex, so other
+    # patients' notes stayed in the candidate set.
+    vs = _store()
+    results = vs.search("Does pt 2 qualify for home oxygen?", top_k=6)
+    docs = {c.document_id for c, _ in results}
+    assert "clinical_note_patient_002" in docs
+    assert not any(d.startswith("clinical_note_") and d != "clinical_note_patient_002" for d in docs)

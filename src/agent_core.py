@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from src.chunking import Chunk
 from src.guardrails import verify_citations
 from src.schema import SUBMIT_ANSWER_INPUT_SCHEMA, QueryResponse, ToolInvocation, Usage
-from src.tools import ToolError, calculator, eligibility_check, icd10_lookup
+from src.tools import ToolError, calculator, call_with_timeout, eligibility_check, icd10_lookup
 
 
 class LLMUnavailableError(Exception):
@@ -112,7 +112,7 @@ def run_domain_tool(name: str, raw_args: Any, tool_calls_made: List[ToolInvocati
         tool_calls_made.append(ToolInvocation(tool_name=name, input={}, output={"error": str(exc)}))
         return f"ERROR: {exc}", True
     try:
-        output = fn(args)
+        output = call_with_timeout(fn, args)
     except (KeyError, TypeError, AttributeError) as exc:
         err = f"invalid arguments for {name}: {exc!r}"
         tool_calls_made.append(ToolInvocation(tool_name=name, input=args, output={"error": err}))
@@ -122,6 +122,18 @@ def run_domain_tool(name: str, raw_args: Any, tool_calls_made: List[ToolInvocati
         return f"ERROR: {exc}", True
     tool_calls_made.append(ToolInvocation(tool_name=name, input=args, output=output))
     return json.dumps(output), False
+
+
+_EMPTY_MISSING_INFO = {"", "none", "n/a", "na", "null"}
+
+
+def normalize_missing_information(value: Any) -> Optional[str]:
+    """Placeholder strings ("N/A", "None") mean "nothing missing". Left as-is
+    they would mark a complete answer as partial."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    return None if text.lower() in _EMPTY_MISSING_INFO else text
 
 
 def finalize_submission(
@@ -135,9 +147,11 @@ def finalize_submission(
 
     Three layers, in order:
       1. parse    -- the arguments are actually JSON (catches truncation)
-      2. schema   -- Pydantic QueryResponse (types, enums, ranges)
+      2. schema   -- Pydantic QueryResponse (types, enums, ranges), after
+                     normalizing missing_information and the partial status
       3. grounding -- every citation points at a chunk the model was shown
-                      and quotes it verbatim; an "answered" status must cite.
+                      and quotes it verbatim; an answering status must cite
+                      and state no code/number that no source contains.
     """
     try:
         payload = parse_arguments(raw_args)
@@ -147,6 +161,19 @@ def finalize_submission(
     payload["query"] = query
     payload["tool_calls"] = [tc.model_dump() for tc in tool_calls_made]
     payload.pop("usage", None)
+
+    payload["missing_information"] = normalize_missing_information(payload.get("missing_information"))
+    if payload.get("status") == "answered" and payload["missing_information"] is not None:
+        # An answer that names its own gap is a partial answer, whatever label
+        # the model picked. Decided here in code, not by asking the model to
+        # relabel it: deterministic, and no extra LLM round-trip.
+        payload["status"] = "partially_answered"
+    elif payload.get("status") == "partially_answered" and payload["missing_information"] is None:
+        return None, (
+            "Your submit_answer input failed validation: partially_answered must name the gap in "
+            "missing_information. Call submit_answer again, either naming what is missing or using "
+            '"answered" if nothing is.'
+        )
     try:
         response = QueryResponse.model_validate(payload)
     except ValidationError as exc:

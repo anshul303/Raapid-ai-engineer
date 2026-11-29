@@ -32,7 +32,8 @@ gpt-6-luna tool-calling agent loop (OpenAI Responses API)
   └─ submit_answer  (strict JSON schema, enforced at decode time)
         │
         ▼
-final-answer gate: parse → Pydantic → citation verification
+final-answer gate: parse → Pydantic → grounding
+   (verbatim ≥3-word quotes, inline markers, every code/number traced to a chunk/tool output)
         │ fail → feed error back, repair (≤2 attempts) → else error_invalid_output
         │ pass
         ▼
@@ -40,8 +41,15 @@ QueryResponse JSON  { answer (inline [chunk_id] markers), citations[],
                       tool_calls[], confidence, status, missing_information, usage }
 ```
 
-See `ARCHITECTURE.md` for the full write-up (chunking rationale, prompt
-v1→v2→v3, grounding/guardrails, eval results, limitations, productionization).
+`status` is one of `answered`, `partially_answered` (an answer that also names
+a gap in `missing_information`), `refused_insufficient_context`,
+`refused_out_of_scope`, `error_invalid_output`, or `error_llm_unavailable`.
+`confidence` means how well the context supports the returned answer: 0.0 for
+every refusal, and multiplied by 0.6 for a partial answer.
+
+See `ARCHITECTURE.md` for the 2-page note, and `docs/APPENDIX.md` for the
+failure-mode table, chunking bug, prompt changelog v1→v4, eval history and
+audit fixes.
 
 ## Setup
 
@@ -79,9 +87,13 @@ Both backends share one tool registry and one final-answer gate
 ```bash
 .venv/bin/python -m pytest -q
 ```
-50 tests covering chunking (incl. full-corpus coverage), retrieval ranking and
-patient scoping, tools, schema validation, citation verification, and every
-agent-loop repair path (via a fake OpenAI client).
+All green. They cover:
+
+- chunking, including full-corpus coverage
+- retrieval ranking and patient scoping ("patient 3", "pt 2")
+- tools, including the wall-clock timeout
+- schema validation, and the citation and unsourced-fact checks
+- every agent-loop repair path, via a fake OpenAI client
 
 **The API server:**
 ```bash
@@ -91,17 +103,23 @@ agent-loop repair path (via a fake OpenAI client).
 # Interactive docs at http://127.0.0.1:8000/docs
 ```
 
-**Live end-to-end demo** — includes two refusal cases. Runs on whatever
-`LLM_PROVIDER` is set to (local Ollama by default, no key needed):
+**Live end-to-end demo** includes a refusal before the LLM and one by the
+model. It runs on whatever `LLM_PROVIDER` resolves to, and the last recorded
+run is in `data/demo/demo_transcript.md`:
 ```bash
 .venv/bin/python -m scripts.demo
 ```
 
-**Eval harness** — scores 10 queries, writes `data/eval/eval_results.json`
-(last run on `gpt-6-luna`: **10/10**, 17.2k in / 2.9k out tokens total, p50 2.9s):
+**Eval harness.** It scores 10 queries on refusal, chunk-level citations,
+expected values (e.g. `E11.22`), keywords and tool use, and writes
+`data/eval/eval_results.json`. Latest v4 result on `gpt-6-luna`: **100% over 3 runs (10/10 every run)**, p50 3.4s; v1 scores 70% and v3 80% on the same set.
 ```bash
-.venv/bin/python -m scripts.run_eval
+.venv/bin/python -m scripts.run_eval                      # one run, prompt v4
+.venv/bin/python -m scripts.run_eval --runs 3             # pass rate + pass^k per case
+.venv/bin/python -m scripts.run_eval --prompt v1 --out data/eval/eval_results_prompt_v1.json
 ```
+`PROMPT_VERSION=v1|v2|v3|v4` selects the system prompt for the demo and the
+API as well.
 
 > Note: on a local Ollama model, generation is the slow part (a 12B model can
 > take tens of seconds to a few minutes per query); the hosted OpenAI
@@ -113,21 +131,23 @@ agent-loop repair path (via a fake OpenAI client).
 | Path | What |
 |------|------|
 | `data/corpus/` | 8 synthetic docs: 5 clinical-note-style, 3 policy/guideline-style |
-| `data/eval/eval_set.json` | 10 eval queries w/ expected docs, keywords, refusal & tool flags |
+| `data/eval/eval_set.json` | 10 eval queries: expected chunk groups, documents, values, keywords, refusal & tool flags |
+| `data/demo/demo_transcript.md` | Recorded live demo run (incl. refusals) |
+| `docs/APPENDIX.md` | Failure-mode table, chunking bug, prompt changelog, eval history, audit fixes |
 | `src/corpus.py`, `src/chunking.py` | Loading + deliberate chunking strategy |
 | `src/retriever.py` | In-memory TF-IDF store with patient scoping + per-document cap |
-| `src/tools.py` | Mock ICD-10 lookup, eligibility check (w/ simulated timeout), safe calculator |
-| `src/prompts.py` | System prompt **v1 → v2 → v3** + changelog |
+| `src/tools.py` | Mock ICD-10 lookup, eligibility check, safe calculator; wall-clock tool timeout |
+| `src/prompts.py` | System prompts **v1 → v4** + changelog, selected by `PROMPT_VERSION` |
 | `src/agent_core.py` | Shared tool registry, tool execution, final-answer gate |
 | `src/openai_client.py` | OpenAI Responses API agent loop (`gpt-6-luna`), retry/backoff |
 | `src/ollama_client.py` | Local Ollama backend — same contract, different wire format |
 | `src/llm.py` | Backend dispatcher (`LLM_PROVIDER`) |
-| `src/guardrails.py` | Empty-retrieval refusal, citation verification, blended confidence |
+| `src/guardrails.py` | Retrieval floor, citation + unsourced-fact checks, confidence |
 | `src/schema.py` | Pydantic `QueryResponse` + strict `submit_answer` schema |
 | `src/pipeline.py` | Orchestration + the two pre-LLM failure-mode handlers |
 | `app/main.py` | FastAPI service, status→HTTP-code mapping |
 | `scripts/` | `demo.py`, `run_eval.py` |
-| `tests/` | 50 tests, all green, no network needed |
+| `tests/` | Unit tests, all green, no network needed |
 
 ## Safety / scope
 
