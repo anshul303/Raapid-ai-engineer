@@ -52,6 +52,12 @@ def test_calculator_division_by_zero():
         calculator("1/0")
 
 
+def test_eligibility_depends_on_member_not_payer_spelling():
+    a = eligibility_check("Northwind Health Plan", "NWH-200217")
+    b = eligibility_check("Northwind Health Plan (synthetic)", " nwh-200217 ")
+    assert (a["eligible"], a["plan_type"]) == (b["eligible"], b["plan_type"])
+
+
 def test_slow_eligibility_is_cut_off_by_wall_clock_timeout():
     # The mock doesn't raise; it is merely slow. The wrapper must catch it.
     started = time.perf_counter()

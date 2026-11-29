@@ -97,7 +97,11 @@ def eligibility_check(payer: str, member_id: str) -> Dict[str, Any]:
     if member_id.strip().upper() == "TIMEOUT":
         time.sleep(config.TOOL_TIMEOUT_SECONDS * 3)
 
-    digest = hashlib.sha256(f"{payer}:{member_id}".encode("utf-8")).hexdigest()
+    # Keyed on the member ID alone, like a real eligibility lookup. Hashing
+    # the payer string too made the answer depend on how the model spelled it
+    # ("Northwind Health Plan" vs "... (synthetic)"): same member, different
+    # coverage, run to run.
+    digest = hashlib.sha256(member_id.strip().upper().encode("utf-8")).hexdigest()
     is_active = int(digest[:2], 16) % 2 == 0
     return {
         "payer": payer,

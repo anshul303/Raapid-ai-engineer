@@ -1,0 +1,67 @@
+{
+ "command": "python -m scripts.compare_evals",
+ "captured_at": "2026-11-30 02:47",
+ "total": 0.03,
+ "lines": [
+  {
+   "t": 0.03,
+   "text": "case v1 (1 run)                            v3 (1 run)                            v4 (3 runs)                           "
+  },
+  {
+   "t": 0.03,
+   "text": "-----------------------------------------------------------------------------------------------------------------------"
+  },
+  {
+   "t": 0.03,
+   "text": "q1   PASS 1/1 partially_answered           PASS 1/1 answered                     PASS 3/3 answered                     "
+  },
+  {
+   "t": 0.03,
+   "text": "q2   PASS 1/1 partially_answered           PASS 1/1 partially_answered           PASS 3/3 partially_answered           "
+  },
+  {
+   "t": 0.03,
+   "text": "q3   PASS 1/1 answered                     PASS 1/1 partially_answered           PASS 3/3 answered/partially_answered  "
+  },
+  {
+   "t": 0.03,
+   "text": "q4   PASS 1/1 answered                     PASS 1/1 answered                     PASS 3/3 answered/partially_answered  "
+  },
+  {
+   "t": 0.03,
+   "text": "q5   PASS 1/1 answered                     PASS 1/1 answered                     PASS 3/3 answered                     "
+  },
+  {
+   "t": 0.03,
+   "text": "q6   PASS 1/1 refused                      PASS 1/1 refused                      PASS 3/3 refused                      "
+  },
+  {
+   "t": 0.03,
+   "text": "q7   PASS 1/1 refused_out_of_scope         PASS 1/1 refused_out_of_scope         PASS 3/3 refused_out_of_scope         "
+  },
+  {
+   "t": 0.03,
+   "text": "q8   FAIL 0/1 error_invalid_output         PASS 1/1 refused                      FAIL 2/3 partially_answered/refused   "
+  },
+  {
+   "t": 0.03,
+   "text": "q9   FAIL 0/1 answered                     FAIL 0/1 partially_answered           PASS 3/3 refused                      "
+  },
+  {
+   "t": 0.03,
+   "text": "q10  PASS 1/1 answered                     PASS 1/1 answered                     PASS 3/3 answered                     "
+  },
+  {
+   "t": 0.03,
+   "text": "-----------------------------------------------------------------------------------------------------------------------"
+  },
+  {
+   "t": 0.03,
+   "text": "mean 80% pass, 8/10 every run              90% pass, 9/10 every run              97% pass, 9/10 every run              "
+  },
+  {
+   "t": 0.03,
+   "text": "p50  7.58s, 20 LLM calls                   3.08s, 11 LLM calls                   2.86s, 31 LLM calls                   "
+  }
+ ]
+}

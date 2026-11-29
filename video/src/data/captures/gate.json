@@ -1,0 +1,83 @@
+{
+ "command": "python -m scripts.ask --gate-demo",
+ "captured_at": "2026-11-30 02:51",
+ "total": 0.73,
+ "lines": [
+  {
+   "t": 0.68,
+   "text": "Forged submit_answer (schema-valid, never returned by icd10_lookup):"
+  },
+  {
+   "t": 0.68,
+   "text": "    {\"answer\": \"The code is N18.9 [clinical_note_patient_001::2].\","
+  },
+  {
+   "t": 0.68,
+   "text": "    \"citations\": [{\"chunk_id\": \"clinical_note_patient_001::2\","
+  },
+  {
+   "t": 0.68,
+   "text": "    \"document_id\": \"clinical_note_patient_001\", \"document_title\":"
+  },
+  {
+   "t": 0.68,
+   "text": "    \"Clinical Progress Note - Patient 001 (Endocrinology Follow-up)\","
+  },
+  {
+   "t": 0.68,
+   "text": "    \"quote\": \"the\"}], \"confidence\": 0.95, \"status\": \"answered\","
+  },
+  {
+   "t": 0.68,
+   "text": "    \"missing_information\": null}"
+  },
+  {
+   "t": 0.68,
+   "text": ""
+  },
+  {
+   "t": 0.68,
+   "text": "accepted: False"
+  },
+  {
+   "t": 0.68,
+   "text": "fed back to the model for repair:"
+  },
+  {
+   "t": 0.68,
+   "text": "    Your submit_answer citations failed grounding verification:"
+  },
+  {
+   "t": 0.68,
+   "text": "    - answer states ICD-10 code N18.9, which appears in no retrieved"
+  },
+  {
+   "t": 0.68,
+   "text": "    chunk or tool result; call icd10_lookup and state only codes it"
+  },
+  {
+   "t": 0.68,
+   "text": "    returns"
+  },
+  {
+   "t": 0.68,
+   "text": "    - citation 0: quote 'the' is too short to support a claim; quote at"
+  },
+  {
+   "t": 0.68,
+   "text": "    least 3 consecutive words from the chunk"
+  },
+  {
+   "t": 0.68,
+   "text": "    Cite only chunk_ids shown in the retrieved context, with quotes"
+  },
+  {
+   "t": 0.68,
+   "text": "    copied verbatim from that chunk. If the context does not support the"
+  },
+  {
+   "t": 0.68,
+   "text": "    answer, use a refusal status instead."
+  }
+ ]
+}

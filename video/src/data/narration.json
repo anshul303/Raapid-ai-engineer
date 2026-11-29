@@ -1,0 +1,72 @@
+[
+  {
+    "id": "title",
+    "chapter": "Intro",
+    "text": "Grounded answers from clinical documents, without inventing facts. This is a walkthrough of my RAAPID Applied AI Engineer take-home."
+  },
+  {
+    "id": "problem",
+    "chapter": "The problem",
+    "text": "RAAPID works with chart notes, coding guidelines and payer policies. The hard requirement isn't answering questions. It's never stating a fact that isn't in the source. So every design choice here answers one question: how does this fail, and what catches it? Retrieval, grounding, retries and guardrails are hand-written Python, not a framework chain, so every failure path is visible."
+  },
+  {
+    "id": "architecture",
+    "chapter": "Architecture",
+    "text": "Here is one request, top to bottom. First, a guard in code: a request for a direct identifier, like a social security number, is refused before any chart text is read. Next, an in-memory TF-IDF retriever, scoped to the patient the question names. If nothing clears the similarity floor, the service refuses without calling the model at all. Otherwise the chunks go to a tool-calling loop. The model can call three real Python tools, each under a wall-clock timeout, and must answer through a strict-schema submit answer call. Then a deterministic gate checks the answer. It parses, it validates, and every claim is grounded. A failure goes back to the model for repair, at most twice. Every exit is a typed status, never a crash. And the last step is human: a qualified coder signs off."
+  },
+  {
+    "id": "chunking",
+    "chapter": "Chunking",
+    "text": "The corpus is eight synthetic documents, with no real patient data. Each chunk is a window of up to six hundred characters, with a hundred and twenty characters of overlap, snapped back to a paragraph or sentence boundary. Short clinical notes split cleanly at paragraphs. In this policy, you can see the overlap, which keeps a rule that straddles a boundary intact. Small chunks keep roughly one fact each, so lexical retrieval stays precise. And for documents bigger than the context window, prompt size depends on how many chunks are retrieved, not on how long the document is."
+  },
+  {
+    "id": "answers",
+    "chapter": "Live demo",
+    "text": "Now a live run against the hosted model. First, a coding question. The answer cites the exact chunk with a verbatim quote, and the code, E11.22, comes from the lookup tool. It appears nowhere in the corpus, so it cannot have come from the model's memory. Second, eligibility. The model reads the payer and member ID from the chart, cites where it found them, and passes them to the eligibility check. Every response carries a status, a confidence, missing information, and measured token usage."
+  },
+  {
+    "id": "gate",
+    "chapter": "The answer gate",
+    "text": "Prompts ask. Code enforces. Here I hand the gate what a confidently wrong model would submit: a code no tool returned, backed by a one-word quote. It is perfectly valid JSON, and the original gate accepted exactly this. Now it is rejected, with both reasons spelled out, and in the live loop that message becomes the repair instruction."
+  },
+  {
+    "id": "refusals",
+    "chapter": "Refusals",
+    "text": "Refusing well matters as much as answering. These three refusals are decided in three different places. Metformin side effects: the chart mentions them but never lists them, so the model refuses. Patient two's A1c: that value exists only in another patient's note, and patient scoping means the model never sees it. And the social security number is refused by policy, before retrieval. Every refusal carries zero confidence and no citations."
+  },
+  {
+    "id": "prompts",
+    "chapter": "Prompt iteration",
+    "text": "The prompts were iterated against a ten-case eval. It checks refusals, chunk-level citations, exact values like the code, and tool use, repeated across runs. Version one scored eighty percent, and answered a question it should have refused. Version three reached ninety, but labelled 'the context doesn't say' as a partial answer. Version four scores ninety-seven. One case slipped once, by restating the question's premise. I left that visible, because only an entailment check can catch it."
+  },
+  {
+    "id": "holdout",
+    "chapter": "Held-out eval",
+    "text": "But I tuned on those ten cases. The honest number comes from seven held-out cases, written after version four was frozen. They cover the eligibility tool, a second code lookup, a paraphrase, a policy fact, two new refusal traps, and another identifier request. Here is a live run. Seven out of seven. The first time I ran this set, it scored ninety percent, because my eval spec was wrong, not the model. Evals are code, and they need auditing too."
+  },
+  {
+    "id": "caught",
+    "chapter": "What the eval caught",
+    "text": "The eval earned its keep. It caught a chunker that silently dropped up to thirty percent of every note. A lookup that returned the generic diabetes code instead of the specific one, the wrong fallback for risk adjustment. And a model failure that a single run would have hidden."
+  },
+  {
+    "id": "tests",
+    "chapter": "Tests",
+    "text": "One hundred and nineteen unit tests run in about a second, with no network. A fake model client drives every repair path: truncated JSON, prose instead of a tool call, a fabricated chunk, a paraphrased quote, an unsourced code, and a tool timeout."
+  },
+  {
+    "id": "cost",
+    "chapter": "Cost and scale",
+    "text": "A model-backed query uses about twenty-five hundred input tokens, and four hundred and forty output tokens. That is roughly five hundredths of a cent, at a median under three seconds. Refusals before the model cost nothing. Fifty thousand charts a month is about twenty-six dollars in tokens. Queries are stateless, so the service scales out horizontally to thousands of documents a day. The real cost is human review, not tokens."
+  },
+  {
+    "id": "deploy",
+    "chapter": "Deployment call",
+    "text": "Would I deploy it as is? No. Before real data touches it, it needs a BAA-covered environment, clinical embeddings with chart-level scoping, authentication and rate limiting, a coder-adjudicated evaluation of precision, recall and hallucination rate, and a sign-off step enforced in code. Both eval sets would run in CI as a release gate."
+  },
+  {
+    "id": "outro",
+    "chapter": "Outro",
+    "text": "Grounded by design, measured by evals, and honest about what it cannot prove yet. Thanks for watching."
+  }
+]

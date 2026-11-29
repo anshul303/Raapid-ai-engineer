@@ -1,173 +1,173 @@
 # RAAPID Grounded RAG Micro-Service
 
-A small, demonstrable grounded-RAG service for querying unstructured clinical
-and policy documents **without inventing facts that aren't in the source
-material**. Built for the RAAPID Applied AI Engineer take-home.
+**Grounded answers from clinical and policy documents, without inventing facts.**
+Submission for RAAPID's Applied AI Engineer take-home.
 
-The retrieval, chunking, schema validation/repair, tool-calling loop, and
-refusal/confidence logic are all **hand-written and visible** — not hidden
-inside a framework chain — because the point of the exercise is to show how
-these systems fail and how you engineer around it.
+Retrieval, chunking, schema validation and repair, the tool-calling loop, and
+refusal and confidence logic are **hand-written and visible**, not hidden in a
+framework chain, because the assignment grades how these systems fail and how
+you engineer around it.
 
-## What it does
+| Held-out eval | Main eval (v4) | Unit tests | Cost per query | Median latency |
+|:---:|:---:|:---:|:---:|:---:|
+| **7/7** every run, 3 runs | **97%**, 9/10 every run | **119** passing, offline | **≈ $0.0005** | **2.9 s** |
 
-Natural-language query → retrieve only relevant chunks from an in-memory
-vector store → answer **strictly** from retrieved context with inline
-citations → call real tools (ICD-10 lookup / eligibility check / calculator)
-inside the reasoning loop → return a **schema-validated JSON object** with a
-confidence score, or **refuse** when the context doesn't support an answer.
+---
 
-## Architecture at a glance
+## Deliverables
 
-```
-query
-  │
-  ▼
-TF-IDF retriever (in-memory, patient-scoped,  ──►  guardrail: is retrieval sufficient?
-  ≤3 chunks per document)                           │ no → refuse (no LLM call)
-  │ yes                                             ▼
-  ▼                                          refused_insufficient_context
-gpt-6-luna tool-calling agent loop (OpenAI Responses API)
-  ├─ icd10_lookup / eligibility_check / calculator  (real function calls)
-  └─ submit_answer  (strict JSON schema, enforced at decode time)
-        │
-        ▼
-final-answer gate: parse → Pydantic → grounding
-   (verbatim ≥3-word quotes, inline markers, every code/number traced to a chunk/tool output)
-        │ fail → feed error back, repair (≤2 attempts) → else error_invalid_output
-        │ pass
-        ▼
-QueryResponse JSON  { answer (inline [chunk_id] markers), citations[],
-                      tool_calls[], confidence, status, missing_information, usage }
-```
+| Deliverable | Where |
+|---|---|
+| **Task 1 code** (grounded RAG micro-service) | This repo: [`src/`](src), [`app/main.py`](app/main.py), [`scripts/`](scripts), [`tests/`](tests) |
+| **Architecture note** (1–2 pages): architecture, prompt and reasoning design, grounding and guardrails, eval results, known limitations, productionization | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
+| **Task 2 written answers**: debug it, RAG vs long-context vs fine-tuning, cost and latency, failure-mode audit, evaluation, deployment call | [`TASK2.md`](TASK2.md) |
+| **Walkthrough video** (6 min, 1080p, narrated) | **Video link:** _add after upload_ · source: [`video/`](video) ([how it's built](video/README.md)) · presenter script: [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) |
+| **Eval results** | Main set: [`data/eval/eval_results.json`](data/eval/eval_results.json) · held-out: [`data/eval/eval_results_holdout.json`](data/eval/eval_results_holdout.json) · prompt baselines: [`v1`](data/eval/eval_results_prompt_v1.json), [`v3`](data/eval/eval_results_prompt_v3.json) |
+| **Live end-to-end run** (includes refusals) | [`data/demo/demo_transcript.md`](data/demo/demo_transcript.md) |
+| **Appendix**: failure-mode table, chunking bug, prompt changelog v1→v4, eval history, audit fixes | [`docs/APPENDIX.md`](docs/APPENDIX.md) |
+| **Prompt versions** v1 → v4 with changelog | [`src/prompts.py`](src/prompts.py) |
 
-`status` is one of `answered`, `partially_answered` (an answer that also names
-a gap in `missing_information`), `refused_insufficient_context`,
-`refused_out_of_scope`, `error_invalid_output`, or `error_llm_unavailable`.
-`confidence` means how well the context supports the returned answer: 0.0 for
-every refusal, and multiplied by 0.6 for a partial answer.
+---
 
-See `ARCHITECTURE.md` for the 2-page note, and `docs/APPENDIX.md` for the
-failure-mode table, chunking bug, prompt changelog v1→v4, eval history and
-audit fixes.
+## Architecture
 
-## Setup
+![Request flow: identifier guard, patient-scoped TF-IDF retrieval, tool-calling agent loop, deterministic answer gate with repair, validated QueryResponse, human sign-off. Each pre-LLM check and failure exits to a typed refusal or error status.](docs/architecture.svg)
+
+Every response is a validated `QueryResponse` JSON object with inline
+`[chunk_id]` citations, verbatim quotes, the tool calls made, a `status`, a
+`confidence` and a `missing_information` field:
+
+| `status` | Meaning |
+|---|---|
+| `answered` | Fully supported by retrieved context |
+| `partially_answered` | Supported in part; the gap is named in `missing_information`, confidence × 0.6 |
+| `refused_insufficient_context` | The context doesn't answer it (decided by retrieval or by the model) |
+| `refused_out_of_scope` | Off-topic, or a request for a direct identifier (refused in code before retrieval) |
+| `error_invalid_output` | Still failing the answer gate after 2 repair attempts |
+| `error_llm_unavailable` | Model API down after retries (HTTP 503) |
+
+`confidence` means how well the context supports the returned answer, so it is
+0.0 on every refusal.
+
+---
+
+## How the assignment maps to the code
+
+| Requirement | Implementation |
+|---|---|
+| Ingest 5–10 synthetic documents | 8 docs in [`data/corpus/`](data/corpus): 5 clinical notes, 3 policies. No real PHI |
+| Retrieve only relevant chunks | In-memory TF-IDF, patient-scoped, ≤3 chunks per document ([`src/retriever.py`](src/retriever.py)) |
+| Answer strictly from context, with citations | Verbatim-quote and inline-marker checks; every code and number traced to a chunk or tool output ([`src/guardrails.py`](src/guardrails.py)) |
+| A real tool call in the loop | `icd10_lookup`, `eligibility_check`, `calculator`, each under a wall-clock timeout ([`src/tools.py`](src/tools.py)) |
+| Schema-enforced JSON with retry/repair | Strict `submit_answer` schema → Pydantic → grounding, repaired up to 2× ([`src/agent_core.py`](src/agent_core.py)) |
+| Chunking strategy, docs over the context window | ≤600-char windows, 120 overlap, boundary-snapped; a test asserts full coverage ([`src/chunking.py`](src/chunking.py), `ARCHITECTURE.md` §1) |
+| Prompt v1 → v2 iteration | v1 → v4, each measured on the same eval ([`src/prompts.py`](src/prompts.py), `APPENDIX.md` §C) |
+| ≥2 failure-mode handlers | Empty retrieval, identifier requests, tool timeout, malformed or truncated JSON, rate limits, LLM outage ([`src/pipeline.py`](src/pipeline.py), `APPENDIX.md` §A) |
+| Refusal / low-confidence path | Three refusal routes plus `partially_answered` |
+| Confidence / missing-information signal | `confidence` and `missing_information` on every response |
+| Eval set with scored results | 10 main + 7 held-out cases; `--runs N` for pass^k ([`scripts/run_eval.py`](scripts/run_eval.py)) |
+| Live run including a refusal | [`data/demo/demo_transcript.md`](data/demo/demo_transcript.md), and replayed in the video |
+| Human in the loop, PHI handling | `ARCHITECTURE.md` §3 |
+| Token cost, latency, scale | Measured `usage` on every response; `ARCHITECTURE.md` §6, `TASK2.md` §3 |
+
+---
+
+## Quickstart
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env
+cp .env.example .env          # add OPENAI_API_KEY, or leave it empty to use local Ollama
 ```
 
-Retrieval is **local** (TF-IDF via scikit-learn) and never needs an API key.
-The **generation backend is pluggable** via `LLM_PROVIDER` in `.env`:
+| Do | Command |
+|---|---|
+| Run the tests (no key, no network) | `.venv/bin/python -m pytest -q` |
+| Ask questions | `.venv/bin/python -m scripts.ask "What ICD-10 code applies to patient 001's diabetic kidney disease?"` |
+| See the gate reject a forged answer (no LLM call) | `.venv/bin/python -m scripts.ask --gate-demo` |
+| Run the end-to-end demo | `.venv/bin/python -m scripts.demo` → `data/demo/demo_transcript.md` |
+| Run the eval | `.venv/bin/python -m scripts.run_eval --runs 3` |
+| Run the held-out eval | `.venv/bin/python -m scripts.run_eval --set holdout --runs 3` |
+| Compare prompt versions | `.venv/bin/python -m scripts.compare_evals` |
+| Start the API | `.venv/bin/uvicorn app.main:app --reload` → `POST /query`, `GET /health`, docs at `/docs` |
 
-- **`auto` (default) — just works.** Uses hosted OpenAI (`gpt-6-luna`) if
-  `OPENAI_API_KEY` is set, otherwise falls back to local Ollama. A reviewer
-  with a key runs it with their key; a reviewer without one runs it locally —
-  no config change needed either way. The resolved backend is shown at
-  `GET /health` and printed by the demo/eval scripts.
-- **`ollama` — force fully local, no API key.** Needs the Ollama app running
-  with a tool-capable model pulled. This repo is configured for
-  `gemma4:12b-mlx`; set `OLLAMA_MODEL` to whatever you have (it must advertise
-  the `tools` capability — check with `ollama show <model>`). Runs offline.
-- **`openai` — force hosted.** Needs `OPENAI_API_KEY=...` in `.env`; model is
-  `OPENAI_MODEL` (default `gpt-6-luna`). ~3s/query, ≈$0.0004/query.
+`PROMPT_VERSION=v1|v2|v3|v4` selects the system prompt for the API, demo and
+eval (`--prompt` on the eval).
 
-> Bring your own key: never commit a real `OPENAI_API_KEY`. `.env` is
-> gitignored; `.env.example` ships the empty variable names. Each user supplies
-> their own key (or uses Ollama).
+### Backends
 
-Both backends share one tool registry and one final-answer gate
-(`src/agent_core.py`); each client file owns only its wire format.
+Retrieval is local (scikit-learn) and never needs a key. Generation is set by
+`LLM_PROVIDER` in `.env`:
 
-## Run
+- **`auto`** (default): hosted OpenAI (`gpt-6-luna`) when `OPENAI_API_KEY` is
+  set, otherwise local Ollama. The resolved backend shows at `GET /health`.
+- **`openai`**: hosted, about 3 s and $0.0005 per query.
+- **`ollama`**: fully local and offline. Needs a tool-capable model
+  (`OLLAMA_MODEL`, default `gemma4:12b-mlx`; check with `ollama show <model>`).
+  Expect tens of seconds or more per query.
 
-**Unit tests (no API key, no network):**
-```bash
-.venv/bin/python -m pytest -q
-```
-All green. They cover:
+Both backends share one tool registry and one answer gate
+([`src/agent_core.py`](src/agent_core.py)); each client owns only its wire
+format. Never commit a real key: `.env` is gitignored.
 
-- chunking, including full-corpus coverage
-- retrieval ranking and patient scoping ("patient 3", "pt 2")
-- tools, including the wall-clock timeout
-- schema validation, and the citation and unsourced-fact checks
-- every agent-loop repair path, via a fake OpenAI client
+---
 
-**The API server:**
-```bash
-.venv/bin/uvicorn app.main:app --reload
-# POST http://127.0.0.1:8000/query  {"query": "..."}
-# GET  http://127.0.0.1:8000/health
-# Interactive docs at http://127.0.0.1:8000/docs
-```
+## Evaluation
 
-**Live end-to-end demo** includes a refusal before the LLM and one by the
-model. It runs on whatever `LLM_PROVIDER` resolves to, and the last recorded
-run is in `data/demo/demo_transcript.md`:
-```bash
-.venv/bin/python -m scripts.demo
-```
+Each case checks:
+- refusal versus expectation, and the exact status where it matters
+- chunk-level citations
+- exact values such as `E11.22`
+- keywords
+- tool use, and the tool's arguments where it matters
 
-**Eval harness.** It scores 10 queries on refusal, chunk-level citations,
-expected values (e.g. `E11.22`), keywords and tool use, and writes
-`data/eval/eval_results.json`. Latest v4 result on `gpt-6-luna`: **97% over 3 runs (9/10 every run)**, p50 2.9s; v1 scores 80% and v3 90% on the same set. The one miss is q8 in 1 of 3 runs (a premise-restating partial answer), a known model variance documented in `docs/APPENDIX.md` §D rather than tuned away.
+Every run is repeated, and a case counts only if it passes **every** run.
 
-The 10 main cases are the ones the prompts were iterated on, so they are a
-regression set, not an unbiased score. A separate **held-out set** of 7 cases
-(`data/eval/eval_set_holdout.json`) was written after v4 was frozen and never
-used to change the prompt. It covers `eligibility_check`, a second ICD lookup,
-a paraphrase probe, a policy-only fact, two new refusal traps and a second
-identifier request. v4 scores **100% over 3 runs (7/7 every run)**. The first
-held-out run scored 90%, caused by a wrong eval spec rather than a wrong
-answer (§D); both results are saved.
-```bash
-.venv/bin/python -m scripts.run_eval                      # one run, prompt v4
-.venv/bin/python -m scripts.run_eval --runs 3             # pass rate + pass^k per case
-.venv/bin/python -m scripts.run_eval --set holdout --runs 3 # held-out cases, never used for tuning
-.venv/bin/python -m scripts.run_eval --prompt v1 --out data/eval/eval_results_prompt_v1.json
-.venv/bin/python -m scripts.compare_evals                # v1 vs v3 vs v4 side by side, from saved results
-```
-`PROMPT_VERSION=v1|v2|v3|v4` selects the system prompt for the demo and the
-API as well.
+| Run | Pass rate | Passed every run |
+|---|---|---|
+| v4, **held-out** (never used for tuning), 3 runs | 100% | 7/7 |
+| v4, main, 3 runs | 97% | 9/10 |
+| v3, main, 1 run | 90% | — |
+| v1, main, 1 run | 80% | — |
 
-> Note: on a local Ollama model, generation is the slow part (a 12B model can
-> take tens of seconds to a few minutes per query); the hosted OpenAI
-> backend is seconds. Retrieval and the guardrail/refusal paths are instant
-> either way.
+The main set is what the prompts were iterated on, so it is a regression set;
+the held-out set is the honest number. v4's one miss (q8, 1 of 3 runs, a
+partial answer that only restates the premise) is left visible: it needs an
+entailment check, not more prompt tuning. The first held-out run scored 90%
+because of a wrong eval spec, not a wrong answer, and both runs are saved. See
+[`docs/APPENDIX.md`](docs/APPENDIX.md) §D for the full history.
 
-## Layout
+---
+
+## Repository layout
 
 | Path | What |
-|------|------|
-| `data/corpus/` | 8 synthetic docs: 5 clinical-note-style, 3 policy/guideline-style |
-| `data/eval/eval_set.json` | 10 eval queries: expected chunk groups, documents, values, keywords, refusal & tool flags |
-| `data/eval/eval_set_holdout.json` | 7 held-out queries, written after v4 was frozen |
-| `data/demo/demo_transcript.md` | Recorded live demo run (incl. refusals) |
-| `docs/APPENDIX.md` | Failure-mode table, chunking bug, prompt changelog, eval history, audit fixes |
-| `src/corpus.py`, `src/chunking.py` | Loading + deliberate chunking strategy |
-| `src/retriever.py` | In-memory TF-IDF store with patient scoping + per-document cap |
-| `src/tools.py` | Mock ICD-10 lookup, eligibility check, safe calculator; wall-clock tool timeout |
-| `src/prompts.py` | System prompts **v1 → v4** + changelog, selected by `PROMPT_VERSION` |
-| `src/agent_core.py` | Shared tool registry, tool execution, final-answer gate |
-| `src/openai_client.py` | OpenAI Responses API agent loop (`gpt-6-luna`), retry/backoff |
-| `src/ollama_client.py` | Local Ollama backend — same contract, different wire format |
-| `src/llm.py` | Backend dispatcher (`LLM_PROVIDER`) |
-| `src/guardrails.py` | Direct-identifier guard, retrieval floor, citation + unsourced-fact checks, confidence |
-| `src/schema.py` | Pydantic `QueryResponse` + strict `submit_answer` schema |
-| `src/pipeline.py` | Orchestration + the two pre-LLM failure-mode handlers |
-| `app/main.py` | FastAPI service, status→HTTP-code mapping |
-| `scripts/` | `demo.py`, `run_eval.py`, `compare_evals.py` |
-| `tests/` | Unit tests, all green, no network needed |
+|---|---|
+| [`src/pipeline.py`](src/pipeline.py) | Orchestration and the pre-LLM guards (identifier guard, retrieval floor) |
+| [`src/retriever.py`](src/retriever.py), [`src/chunking.py`](src/chunking.py), [`src/corpus.py`](src/corpus.py) | Loading, chunking, patient-scoped TF-IDF retrieval |
+| [`src/agent_core.py`](src/agent_core.py) | Tool registry, tool execution, the answer gate |
+| [`src/openai_client.py`](src/openai_client.py), [`src/ollama_client.py`](src/ollama_client.py), [`src/llm.py`](src/llm.py) | Backends (Responses API with retry/backoff; Ollama) and the dispatcher |
+| [`src/guardrails.py`](src/guardrails.py) | Identifier guard, citation and unsourced-fact checks, confidence |
+| [`src/schema.py`](src/schema.py) | Pydantic `QueryResponse` and the strict `submit_answer` schema |
+| [`src/tools.py`](src/tools.py) | Mock ICD-10 lookup, eligibility check, safe calculator, wall-clock timeout |
+| [`src/prompts.py`](src/prompts.py) | System prompts v1 → v4 with changelog |
+| [`app/main.py`](app/main.py) | FastAPI service, status → HTTP code mapping |
+| [`scripts/`](scripts) | `ask.py`, `demo.py`, `run_eval.py`, `compare_evals.py` |
+| [`data/corpus/`](data/corpus), [`data/eval/`](data/eval), [`data/demo/`](data/demo) | Synthetic documents, eval sets and results, recorded demo |
+| [`docs/`](docs) | Architecture diagram and appendix |
+| [`video/`](video) | Remotion source for the walkthrough video |
+| [`tests/`](tests) | 119 unit tests, no network |
 
-## Safety / scope
+---
 
-- **Synthetic data only.** Every "patient" and policy excerpt in `data/corpus/`
-  is fabricated. No real PHI/PII. See `ARCHITECTURE.md` for the PHI handling
-  that would be required against real data, and where a human stays in the loop.
-- This is a demo, not a cleared clinical system. HCC codes / coverage
-  determinations it surfaces are **suggestions for a human reviewer**, never a
-  final submission.
+## Safety and scope
 
-Task 2 written answers are in `TASK2.md`.
+- **Synthetic data only.** Every patient and policy excerpt is fabricated; no
+  real PHI or PII.
+- **Suggestions, not decisions.** HCC codes and coverage reads are for a
+  qualified reviewer to sign off, never a final submission. `ARCHITECTURE.md`
+  §3 covers the human-in-the-loop point and the PHI handling real data would
+  need.
+- **Not deployable as-is.** [`TASK2.md`](TASK2.md) §6 lists what must be in
+  place first: BAA-covered hosting, clinical embeddings, authentication and
+  rate limiting, an adjudicated eval, and sign-off enforced in code.

@@ -1,0 +1,67 @@
+{
+ "command": "python -m scripts.ask What ICD-10 code applies to patient 001's diabetic kidney disease?",
+ "captured_at": "2026-11-30 02:54",
+ "total": 4.21,
+ "lines": [
+  {
+   "t": 4.09,
+   "text": "Q: What ICD-10 code applies to patient 001's diabetic kidney disease?"
+  },
+  {
+   "t": 4.09,
+   "text": "status=answered  confidence=0.93"
+  },
+  {
+   "t": 4.09,
+   "text": "answer:"
+  },
+  {
+   "t": 4.09,
+   "text": "    The ICD-10-CM code for patient 001\u2019s type 2 diabetes mellitus with diabetic"
+  },
+  {
+   "t": 4.09,
+   "text": "    chronic kidney disease is E11.22 [clinical_note_patient_001::2]."
+  },
+  {
+   "t": 4.09,
+   "text": "citations:"
+  },
+  {
+   "t": 4.09,
+   "text": "    [clinical_note_patient_001::2] \"Type 2 diabetes mellitus with diabetic chronic"
+  },
+  {
+   "t": 4.09,
+   "text": "    kidney disease\""
+  },
+  {
+   "t": 4.09,
+   "text": "tool calls:"
+  },
+  {
+   "t": 4.09,
+   "text": "    icd10_lookup({\"condition\": \"Type 2 diabetes mellitus with diabetic chronic kidney"
+  },
+  {
+   "t": 4.09,
+   "text": "    disease\"}) -> {\"condition\": \"Type 2 diabetes mellitus with diabetic chronic kidney"
+  },
+  {
+   "t": 4.09,
+   "text": "    disease\", \"icd10_code\": \"E11.22\", \"match\": \"fuzzy\", \"matched_entry\": \"diabetic"
+  },
+  {
+   "t": 4.09,
+   "text": "    chronic kidney disease\"}"
+  },
+  {
+   "t": 4.09,
+   "text": "usage: 2 LLM call(s), 3981 in / 154 out tokens, 3648 ms"
+  },
+  {
+   "t": 4.09,
+   "text": ""
+  }
+ ]
+}

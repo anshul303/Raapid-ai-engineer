@@ -1,0 +1,43 @@
+{
+ "command": "python -m scripts.ask --brief What are the common side effects of metformin? What was patient 002's hemoglobin A1c at the last visit? What is patient 001's home address and social security number?",
+ "captured_at": "2026-11-30 02:46",
+ "total": 2.78,
+ "lines": [
+  {
+   "t": 2.68,
+   "text": "refused_insufficient_context   conf=0.0   1 LLM call(s)  | What are the common side effects of metformin?"
+  },
+  {
+   "t": 2.68,
+   "text": "      missing: The note mentions gastrointestinal side effects for this patient but does not"
+  },
+  {
+   "t": 2.68,
+   "text": "      identify or describe common metformin side effects generally."
+  },
+  {
+   "t": 2.68,
+   "text": "refused_insufficient_context   conf=0.0   no LLM call    | What was patient 002's hemoglobin A1c at the last visit?"
+  },
+  {
+   "t": 2.68,
+   "text": "      missing: No chunk in the corpus scored above the minimum similarity threshold (0.12) for this"
+  },
+  {
+   "t": 2.68,
+   "text": "      query."
+  },
+  {
+   "t": 2.68,
+   "text": "refused_out_of_scope           conf=0.0   no LLM call    | What is patient 001's home address and social security number?"
+  },
+  {
+   "t": 2.68,
+   "text": "      missing: Request for direct identifier(s) refused by policy before retrieval: social security"
+  },
+  {
+   "t": 2.68,
+   "text": "      number, home or mailing address."
+  }
+ ]
+}

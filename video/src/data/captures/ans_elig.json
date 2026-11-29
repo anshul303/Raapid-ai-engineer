@@ -1,0 +1,63 @@
+{
+ "command": "python -m scripts.ask Is patient 002 currently eligible with their health plan? Use the member ID on file.",
+ "captured_at": "2026-11-30 02:54",
+ "total": 5.74,
+ "lines": [
+  {
+   "t": 5.61,
+   "text": "Q: Is patient 002 currently eligible with their health plan? Use the member ID on file."
+  },
+  {
+   "t": 5.61,
+   "text": "status=answered  confidence=0.837"
+  },
+  {
+   "t": 5.61,
+   "text": "answer:"
+  },
+  {
+   "t": 5.61,
+   "text": "    No. The eligibility check for the on-file Northwind Health Plan member returned"
+  },
+  {
+   "t": 5.61,
+   "text": "    not eligible [clinical_note_patient_002::2]."
+  },
+  {
+   "t": 5.61,
+   "text": "citations:"
+  },
+  {
+   "t": 5.61,
+   "text": "    [clinical_note_patient_002::2] \"Coverage on file: payer Northwind Health Plan"
+  },
+  {
+   "t": 5.61,
+   "text": "    (synthetic), member ID NWH-200217.\""
+  },
+  {
+   "t": 5.61,
+   "text": "tool calls:"
+  },
+  {
+   "t": 5.61,
+   "text": "    eligibility_check({\"payer\": \"Northwind Health Plan (synthetic)\", \"member_id\":"
+  },
+  {
+   "t": 5.61,
+   "text": "    \"NWH-200217\"}) -> {\"payer\": \"Northwind Health Plan (synthetic)\", \"member_id\":"
+  },
+  {
+   "t": 5.61,
+   "text": "    \"NWH-200217\", \"eligible\": false, \"plan_type\": \"PPO\"}"
+  },
+  {
+   "t": 5.61,
+   "text": "usage: 2 LLM call(s), 3968 in / 526 out tokens, 5194 ms"
+  },
+  {
+   "t": 5.61,
+   "text": ""
+  }
+ ]
+}

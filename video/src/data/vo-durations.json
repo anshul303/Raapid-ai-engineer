@@ -1,0 +1,16 @@
+{
+  "title": 8.65,
+  "problem": 24.7,
+  "architecture": 51.5,
+  "chunking": 36.05,
+  "answers": 32.25,
+  "gate": 24.6,
+  "refusals": 32.65,
+  "prompts": 30.3,
+  "holdout": 27.65,
+  "caught": 16.55,
+  "tests": 17.55,
+  "cost": 27.2,
+  "deploy": 22.2,
+  "outro": 5.8
+}
