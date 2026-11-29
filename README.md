@@ -23,24 +23,25 @@ confidence score, or **refuse** when the context doesn't support an answer.
 query
   │
   ▼
-TF-IDF retriever (in-memory)  ──►  guardrail: is retrieval sufficient?
-  │                                     │ no → refuse (no LLM call)
-  │ yes                                 ▼
-  ▼                              refused_insufficient_context
-Claude tool-calling agent loop
+TF-IDF retriever (in-memory, patient-scoped,  ──►  guardrail: is retrieval sufficient?
+  ≤3 chunks per document)                           │ no → refuse (no LLM call)
+  │ yes                                             ▼
+  ▼                                          refused_insufficient_context
+gpt-6-luna tool-calling agent loop (OpenAI Responses API)
   ├─ icd10_lookup / eligibility_check / calculator  (real function calls)
-  └─ submit_answer  (API-enforced input schema)
+  └─ submit_answer  (strict JSON schema, enforced at decode time)
         │
         ▼
-Pydantic validation ──► invalid? ──► feed error back, repair (≤2 attempts)
-        │ valid
+final-answer gate: parse → Pydantic → citation verification
+        │ fail → feed error back, repair (≤2 attempts) → else error_invalid_output
+        │ pass
         ▼
-QueryResponse JSON  { answer, citations[], tool_calls[], confidence,
-                      status, missing_information }
+QueryResponse JSON  { answer (inline [chunk_id] markers), citations[],
+                      tool_calls[], confidence, status, missing_information, usage }
 ```
 
 See `ARCHITECTURE.md` for the full write-up (chunking rationale, prompt
-v1→v2, grounding/guardrails, eval results, limitations, productionization).
+v1→v2→v3, grounding/guardrails, eval results, limitations, productionization).
 
 ## Setup
 
@@ -53,8 +54,8 @@ cp .env.example .env
 Retrieval is **local** (TF-IDF via scikit-learn) and never needs an API key.
 The **generation backend is pluggable** via `LLM_PROVIDER` in `.env`:
 
-- **`auto` (default) — just works.** Uses the hosted Anthropic backend if
-  `ANTHROPIC_API_KEY` is set, otherwise falls back to local Ollama. A reviewer
+- **`auto` (default) — just works.** Uses hosted OpenAI (`gpt-6-luna`) if
+  `OPENAI_API_KEY` is set, otherwise falls back to local Ollama. A reviewer
   with a key runs it with their key; a reviewer without one runs it locally —
   no config change needed either way. The resolved backend is shown at
   `GET /health` and printed by the demo/eval scripts.
@@ -62,16 +63,15 @@ The **generation backend is pluggable** via `LLM_PROVIDER` in `.env`:
   with a tool-capable model pulled. This repo is configured for
   `gemma4:12b-mlx`; set `OLLAMA_MODEL` to whatever you have (it must advertise
   the `tools` capability — check with `ollama show <model>`). Runs offline.
-- **`anthropic` — force hosted.** Needs `ANTHROPIC_API_KEY=...` in `.env`.
-  Faster and more accurate, costs tokens.
+- **`openai` — force hosted.** Needs `OPENAI_API_KEY=...` in `.env`; model is
+  `OPENAI_MODEL` (default `gpt-6-luna`). ~3s/query, ≈$0.0004/query.
 
-> Bring your own key: never commit a real `ANTHROPIC_API_KEY`. `.env` is
+> Bring your own key: never commit a real `OPENAI_API_KEY`. `.env` is
 > gitignored; `.env.example` ships the empty variable names. Each user supplies
 > their own key (or uses Ollama).
 
-The two backends implement the **same** agent loop, schema, guardrails, and
-repair logic (`src/ollama_client.py` mirrors `src/llm_client.py`); only the
-wire format differs.
+Both backends share one tool registry and one final-answer gate
+(`src/agent_core.py`); each client file owns only its wire format.
 
 ## Run
 
@@ -79,9 +79,9 @@ wire format differs.
 ```bash
 .venv/bin/python -m pytest -q
 ```
-Covers chunking, retrieval ranking, tools, schema validation, guardrail
-thresholds, and the agent loop's repair + tool-timeout paths (via a fake
-client).
+50 tests covering chunking (incl. full-corpus coverage), retrieval ranking and
+patient scoping, tools, schema validation, citation verification, and every
+agent-loop repair path (via a fake OpenAI client).
 
 **The API server:**
 ```bash
@@ -97,13 +97,14 @@ client).
 .venv/bin/python -m scripts.demo
 ```
 
-**Eval harness** — scores 10 queries, writes `data/eval/eval_results.json`:
+**Eval harness** — scores 10 queries, writes `data/eval/eval_results.json`
+(last run on `gpt-6-luna`: **10/10**, 17.2k in / 2.9k out tokens total, p50 2.9s):
 ```bash
 .venv/bin/python -m scripts.run_eval
 ```
 
 > Note: on a local Ollama model, generation is the slow part (a 12B model can
-> take tens of seconds to a few minutes per query); the hosted Anthropic
+> take tens of seconds to a few minutes per query); the hosted OpenAI
 > backend is seconds. Retrieval and the guardrail/refusal paths are instant
 > either way.
 
@@ -114,18 +115,19 @@ client).
 | `data/corpus/` | 8 synthetic docs: 5 clinical-note-style, 3 policy/guideline-style |
 | `data/eval/eval_set.json` | 10 eval queries w/ expected docs, keywords, refusal & tool flags |
 | `src/corpus.py`, `src/chunking.py` | Loading + deliberate chunking strategy |
-| `src/retriever.py` | In-memory TF-IDF + cosine-similarity vector store |
+| `src/retriever.py` | In-memory TF-IDF store with patient scoping + per-document cap |
 | `src/tools.py` | Mock ICD-10 lookup, eligibility check (w/ simulated timeout), safe calculator |
-| `src/prompts.py` | System prompt **v1 → v2** + changelog |
-| `src/llm_client.py` | Anthropic (Claude) tool-calling agent loop, schema repair, retry/backoff |
-| `src/ollama_client.py` | Local Ollama backend — same loop/contract, different wire format |
+| `src/prompts.py` | System prompt **v1 → v2 → v3** + changelog |
+| `src/agent_core.py` | Shared tool registry, tool execution, final-answer gate |
+| `src/openai_client.py` | OpenAI Responses API agent loop (`gpt-6-luna`), retry/backoff |
+| `src/ollama_client.py` | Local Ollama backend — same contract, different wire format |
 | `src/llm.py` | Backend dispatcher (`LLM_PROVIDER`) |
-| `src/guardrails.py` | Empty-retrieval refusal + blended confidence |
-| `src/schema.py` | Pydantic `QueryResponse` + `submit_answer` input schema |
+| `src/guardrails.py` | Empty-retrieval refusal, citation verification, blended confidence |
+| `src/schema.py` | Pydantic `QueryResponse` + strict `submit_answer` schema |
 | `src/pipeline.py` | Orchestration + the two pre-LLM failure-mode handlers |
 | `app/main.py` | FastAPI service, status→HTTP-code mapping |
 | `scripts/` | `demo.py`, `run_eval.py` |
-| `tests/` | 26 tests, all green, no network needed |
+| `tests/` | 50 tests, all green, no network needed |
 
 ## Safety / scope
 

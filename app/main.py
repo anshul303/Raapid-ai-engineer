@@ -43,6 +43,7 @@ def health() -> dict:
         "status": "ok",
         "corpus_chunks": len(_pipeline.vector_store.chunks) if _pipeline else 0,
         "llm_backend": config.resolve_provider(),
+        "llm_model": config.active_model(),
     }
 
 
@@ -58,7 +59,9 @@ def query(request: QueryRequest):
         result = _pipeline.answer_query(request.query)
     except Exception:
         # Last-resort guardrail: never leak a stack trace to the API consumer.
-        logger.exception("Unhandled error answering query: %s", request.query)
+        # The query text is deliberately not logged: against real charts it
+        # would carry PHI into general-purpose logs.
+        logger.exception("Unhandled error answering query (len=%d)", len(request.query))
         return JSONResponse(
             status_code=500,
             content={"detail": "Internal error while answering the query. See server logs."},

@@ -1,7 +1,7 @@
 fastapi
 uvicorn[standard]
 pydantic
-anthropic
+openai>=3.60
 ollama
 scikit-learn
 numpy

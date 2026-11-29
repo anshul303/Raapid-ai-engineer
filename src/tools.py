@@ -33,6 +33,10 @@ _ICD10_TABLE = {
 def icd10_lookup(condition: str) -> Dict[str, Any]:
     """Mock ICD-10 code lookup by (loose) condition name match."""
     key = condition.strip().lower()
+    if not key:
+        # Without this guard, "" is a substring of every entry and the fuzzy
+        # branch below would return the first code in the table.
+        raise ToolError("condition must not be empty")
     if key in _ICD10_TABLE:
         return {"condition": condition, "icd10_code": _ICD10_TABLE[key], "match": "exact"}
 
@@ -78,11 +82,19 @@ _ALLOWED_OPERATORS = {
 }
 
 
+_MAX_EXPONENT = 100
+_MAX_EXPRESSION_CHARS = 200
+
+
 def _eval_node(node: ast.AST) -> float:
-    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+    if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool):
         return node.value
     if isinstance(node, ast.BinOp) and type(node.op) in _ALLOWED_OPERATORS:
-        return _ALLOWED_OPERATORS[type(node.op)](_eval_node(node.left), _eval_node(node.right))
+        left, right = _eval_node(node.left), _eval_node(node.right)
+        if isinstance(node.op, ast.Pow) and abs(right) > _MAX_EXPONENT:
+            # 9**9**9 is valid arithmetic and would pin a CPU for minutes.
+            raise ToolError(f"Exponent {right} exceeds the allowed maximum of {_MAX_EXPONENT}")
+        return _ALLOWED_OPERATORS[type(node.op)](left, right)
     if isinstance(node, ast.UnaryOp) and type(node.op) in _ALLOWED_OPERATORS:
         return _ALLOWED_OPERATORS[type(node.op)](_eval_node(node.operand))
     raise ToolError(f"Unsupported expression element: {ast.dump(node)}")
@@ -90,11 +102,15 @@ def _eval_node(node: ast.AST) -> float:
 
 def calculator(expression: str) -> Dict[str, Any]:
     """Safely evaluate a basic arithmetic expression (no eval())."""
+    if len(expression) > _MAX_EXPRESSION_CHARS:
+        raise ToolError(f"Expression longer than {_MAX_EXPRESSION_CHARS} characters")
     try:
         tree = ast.parse(expression, mode="eval")
         result = _eval_node(tree.body)
     except ZeroDivisionError as exc:
         raise ToolError(f"Division by zero in expression: {expression}") from exc
+    except OverflowError as exc:
+        raise ToolError(f"Result too large: {expression}") from exc
     except (SyntaxError, ValueError) as exc:
         raise ToolError(f"Could not parse expression: {expression}") from exc
     return {"expression": expression, "result": result}

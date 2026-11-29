@@ -16,6 +16,18 @@ class ToolInvocation(BaseModel):
     output: dict
 
 
+class Usage(BaseModel):
+    """Measured cost/latency for one query, so the cost note in
+    ARCHITECTURE.md / TASK2.md is backed by real numbers, not estimates."""
+
+    backend: str
+    model: str
+    llm_calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    latency_ms: Optional[int] = None
+
+
 # NOTE: this Literal is the schema's guardrail surface. "answered" is the only
 # status that should be trusted as a grounded clinical/policy answer by a
 # downstream consumer; every other value is a distinct, explicit failure mode
@@ -31,7 +43,9 @@ Status = Literal[
 
 class QueryResponse(BaseModel):
     query: str
-    answer: str = Field(description="Final answer text, or an explanation of why the query was refused")
+    answer: str = Field(
+        min_length=1, description="Final answer text, or an explanation of why the query was refused"
+    )
     citations: List[Citation] = Field(default_factory=list)
     tool_calls: List[ToolInvocation] = Field(default_factory=list)
     confidence: float = Field(ge=0.0, le=1.0)
@@ -40,11 +54,15 @@ class QueryResponse(BaseModel):
         default=None,
         description="What additional information/context would be needed to answer confidently, if applicable",
     )
+    usage: Optional[Usage] = None
 
 
-# JSON schema handed to the LLM as the input_schema of the `submit_answer` tool.
-# Citations/tool_calls/missing_information are intentionally NOT required so the
-# model isn't forced to fabricate them when answering a refusal with no citations.
+# JSON schema handed to the LLM as the parameters of the `submit_answer` tool.
+# Written for OpenAI strict mode: every key is required and no extra keys are
+# allowed, so "optional" fields are expressed as nullable (missing_information)
+# or as a possibly-empty array (citations) -- a refusal sends [] rather than
+# being forced to fabricate a citation. Pydantic re-validates the result anyway
+# (defense in depth: the Ollama backend does not enforce this schema).
 SUBMIT_ANSWER_INPUT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -60,6 +78,7 @@ SUBMIT_ANSWER_INPUT_SCHEMA = {
                     "quote": {"type": "string"},
                 },
                 "required": ["chunk_id", "document_id", "document_title", "quote"],
+                "additionalProperties": False,
             },
         },
         "confidence": {"type": "number", "minimum": 0.0, "maximum": 1.0},
@@ -73,5 +92,6 @@ SUBMIT_ANSWER_INPUT_SCHEMA = {
         },
         "missing_information": {"type": ["string", "null"]},
     },
-    "required": ["answer", "confidence", "status"],
+    "required": ["answer", "citations", "confidence", "status", "missing_information"],
+    "additionalProperties": False,
 }

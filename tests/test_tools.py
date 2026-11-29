@@ -50,3 +50,14 @@ def test_eligibility_is_deterministic():
     a = eligibility_check("ACME Health", "M12345")
     b = eligibility_check("ACME Health", "M12345")
     assert a == b
+
+
+def test_calculator_rejects_huge_exponent():
+    with pytest.raises(ToolError):
+        calculator("9**9**9")
+
+
+def test_icd10_empty_condition_is_an_error():
+    # "" is a substring of every table entry; must not fuzzy-match.
+    with pytest.raises(ToolError):
+        icd10_lookup("   ")

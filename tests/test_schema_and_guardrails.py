@@ -47,3 +47,13 @@ def test_blended_confidence_is_bounded():
     assert 0.0 <= blended_confidence(5.0, 1.0) <= 1.0
     # higher retrieval + higher model confidence -> higher blended score
     assert blended_confidence(0.5, 0.9) > blended_confidence(0.05, 0.2)
+
+
+def test_partial_answer_confidence_is_capped():
+    assert blended_confidence(0.5, 0.99, is_partial=True) <= 0.6
+    assert blended_confidence(0.5, 0.99, is_partial=False) > 0.6
+
+
+def test_empty_answer_is_rejected():
+    with pytest.raises(ValidationError):
+        QueryResponse(query="q", answer="", confidence=0.5, status="refused_insufficient_context")

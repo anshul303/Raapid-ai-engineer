@@ -15,62 +15,74 @@ class Chunk:
     end: int
 
 
+def _snap_end(text: str, start: int, end: int, min_len: int) -> int:
+    """Pull a window edge back to a paragraph, then sentence, then word
+    boundary -- but never so far that the chunk drops below min_len."""
+    floor = start + min_len
+    for sep in ("\n", ". ", " "):
+        boundary = text.rfind(sep, floor, end)
+        if boundary != -1:
+            return boundary + len(sep.rstrip()) if sep != " " else boundary
+    return end  # no boundary at all (one giant token): hard cut
+
+
+def _snap_start(text: str, lo: int, hi: int) -> int:
+    """Pick where the next window starts inside the overlap region [lo, hi):
+    the first sentence start if there is one, else the first word start."""
+    for sep in ("\n", ". ", " "):
+        boundary = text.find(sep, lo, hi)
+        if boundary != -1:
+            return boundary + len(sep)
+    return lo
+
+
 def chunk_document(
     document: Document,
     chunk_size: int = config.CHUNK_SIZE_CHARS,
     overlap: int = config.CHUNK_OVERLAP_CHARS,
 ) -> List[Chunk]:
-    """Character-based sliding window chunking.
+    """Character-based sliding window chunking with boundary snapping.
 
-    Splits on paragraph boundaries where possible, falling back to a hard
-    character window so a single pathologically long paragraph can't produce
-    an oversized chunk. See ARCHITECTURE.md for the size/overlap rationale and
-    the plan for documents that exceed a model's context window.
+    Window edges snap back to a paragraph/sentence/word boundary so chunks
+    (and therefore citation quotes) don't cut mid-sentence. The next window
+    starts `overlap` chars before the *snapped* end -- not at a fixed stride
+    from the previous start -- so snapping can never open a gap between
+    chunks. (An earlier version advanced by a fixed stride, which silently
+    dropped 15-30% of each clinical note from the index; see
+    tests/test_chunking.py::test_every_character_is_indexed.)
+    See ARCHITECTURE.md for the size/overlap rationale and the plan for
+    documents that exceed a model's context window.
     """
     text = document.text
-    if len(text) <= chunk_size:
-        return [
-            Chunk(
-                chunk_id=f"{document.document_id}::0",
-                document_id=document.document_id,
-                document_title=document.title,
-                text=text,
-                start=0,
-                end=len(text),
-            )
-        ]
-
+    n = len(text)
     chunks: List[Chunk] = []
     start = 0
-    index = 0
-    step = max(chunk_size - overlap, 1)
-    while start < len(text):
-        end = min(start + chunk_size, len(text))
-        # try to break on a paragraph/sentence boundary near the window edge
-        if end < len(text):
-            boundary = text.rfind("\n", start, end)
-            if boundary == -1 or boundary <= start:
-                boundary = text.rfind(". ", start, end)
-            if boundary != -1 and boundary > start:
-                end = boundary + 1
+    min_len = max(chunk_size // 3, 1)
 
-        chunk_text = text[start:end].strip()
+    while start < n:
+        end = min(start + chunk_size, n)
+        if end < n:
+            end = _snap_end(text, start, end, min_len)
+
+        raw = text[start:end]
+        lead = len(raw) - len(raw.lstrip())
+        chunk_text = raw.strip()
         if chunk_text:
             chunks.append(
                 Chunk(
-                    chunk_id=f"{document.document_id}::{index}",
+                    chunk_id=f"{document.document_id}::{len(chunks)}",
                     document_id=document.document_id,
                     document_title=document.title,
                     text=chunk_text,
-                    start=start,
-                    end=end,
+                    start=start + lead,
+                    end=start + lead + len(chunk_text),
                 )
             )
-            index += 1
 
-        if end >= len(text):
+        if end >= n:
             break
-        start += step
+        next_start = _snap_start(text, max(end - overlap, start + 1), end)
+        start = next_start if next_start > start else end
 
     return chunks
 

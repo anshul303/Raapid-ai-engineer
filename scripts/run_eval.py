@@ -1,7 +1,7 @@
 """Eval harness: runs the pipeline against data/eval/eval_set.json and scores
 each case on retrieval, refusal behavior, tool usage, and keyword grounding.
 
-Requires ANTHROPIC_API_KEY for the LLM-dependent cases. Run:
+Uses OpenAI when OPENAI_API_KEY is set, else local Ollama for the LLM-dependent cases. Run:
     .venv/bin/python -m scripts.run_eval
 """
 import json
@@ -47,11 +47,11 @@ def score_case(case, response):
 
 def main():
     provider = config.resolve_provider()
-    if provider == "anthropic" and not config.ANTHROPIC_API_KEY:
-        print("ERROR: LLM_PROVIDER=anthropic but ANTHROPIC_API_KEY not set.", file=sys.stderr)
+    if provider == "openai" and not config.OPENAI_API_KEY:
+        print("ERROR: LLM_PROVIDER=openai but OPENAI_API_KEY not set.", file=sys.stderr)
         sys.exit(1)
 
-    model = config.OLLAMA_MODEL if provider == "ollama" else config.ANTHROPIC_MODEL
+    model = config.active_model()
     print(f"Running eval on backend: {provider} ({model})\n")
     pipeline = RagPipeline()
     cases = _load_eval()
@@ -75,6 +75,10 @@ def main():
             "tools_used": [tc.tool_name for tc in response.tool_calls],
             "latency_sec": round(latency, 2),
             "answer": response.answer,
+            "missing_information": response.missing_information,
+            "llm_calls": response.usage.llm_calls if response.usage else 0,
+            "input_tokens": response.usage.input_tokens if response.usage else 0,
+            "output_tokens": response.usage.output_tokens if response.usage else 0,
         })
         mark = "PASS" if passed else "FAIL"
         print(f"[{mark}] {case['id']}: status={response.status} "
@@ -85,15 +89,27 @@ def main():
                 if not ok:
                     print(f"         failed check: {name}")
 
+    latencies = sorted(r["latency_sec"] for r in results)
     summary = {
+        "backend": provider,
+        "model": model,
         "total": len(cases),
         "passed": passed_count,
         "score": round(passed_count / len(cases), 3),
+        "totals": {
+            "llm_calls": sum(r["llm_calls"] for r in results),
+            "input_tokens": sum(r["input_tokens"] for r in results),
+            "output_tokens": sum(r["output_tokens"] for r in results),
+            "latency_sec_p50": latencies[len(latencies) // 2],
+            "latency_sec_max": latencies[-1],
+        },
         "results": results,
     }
     config.EVAL_RESULTS_PATH.write_text(json.dumps(summary, indent=2))
-    print(f"\n==> {passed_count}/{len(cases)} passed "
-          f"({summary['score']*100:.0f}%). Wrote {config.EVAL_RESULTS_PATH}")
+    t = summary["totals"]
+    print(f"\n==> {passed_count}/{len(cases)} passed ({summary['score']*100:.0f}%). "
+          f"{t['llm_calls']} LLM calls, {t['input_tokens']} in / {t['output_tokens']} out tokens, "
+          f"p50 {t['latency_sec_p50']}s. Wrote {config.EVAL_RESULTS_PATH}")
 
 
 if __name__ == "__main__":

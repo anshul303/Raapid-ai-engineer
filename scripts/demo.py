@@ -2,7 +2,7 @@
 case that triggers the refusal/low-confidence path, and pretty-prints the
 schema-validated JSON for each.
 
-Requires ANTHROPIC_API_KEY. Run:
+Uses OpenAI when OPENAI_API_KEY is set, else local Ollama. Run:
     .venv/bin/python -m scripts.demo
 """
 import sys
@@ -21,11 +21,11 @@ DEMO_QUERIES = [
 
 def main():
     provider = config.resolve_provider()
-    if provider == "anthropic" and not config.ANTHROPIC_API_KEY:
-        print("ERROR: LLM_PROVIDER=anthropic but ANTHROPIC_API_KEY not set.", file=sys.stderr)
+    if provider == "openai" and not config.OPENAI_API_KEY:
+        print("ERROR: LLM_PROVIDER=openai but OPENAI_API_KEY not set.", file=sys.stderr)
         sys.exit(1)
 
-    model = config.OLLAMA_MODEL if provider == "ollama" else config.ANTHROPIC_MODEL
+    model = config.active_model()
     print(f"Backend: {provider} ({model})\n")
     pipeline = RagPipeline()
     for i, query in enumerate(DEMO_QUERIES, 1):

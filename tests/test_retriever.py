@@ -30,3 +30,43 @@ def test_heart_failure_query_retrieves_patient_005():
     vs = _store()
     results = vs.search("most recent ejection fraction heart failure furosemide", top_k=3)
     assert results[0][0].document_id == "clinical_note_patient_005"
+
+
+def test_cross_document_query_sees_policy_and_patient_evidence():
+    # Regression: the 3-chunk oxygen policy used to take every top-k slot,
+    # hiding the patient's own PaO2/SpO2 paragraph.
+    vs = _store()
+    results = vs.search(
+        "Does patient 002 qualify for home oxygen therapy under the payer's medical necessity criteria, and why?",
+        top_k=6,
+    )
+    texts = " ".join(c.text for c, _ in results)
+    assert "PaO2 of 54" in texts
+    assert "less than or equal to 55 mmHg" in texts
+
+
+def test_chunks_carry_patient_identity():
+    vs = _store()
+    results = vs.search("What is patient 001's home address and social security number?", top_k=4)
+    patient_docs = [c.document_id for c, _ in results if c.document_id.startswith("clinical_note_")]
+    # Patient 001 must outrank every other patient's note.
+    assert patient_docs[0] == "clinical_note_patient_001"
+
+
+def test_patient_scoped_query_never_shows_another_patients_note():
+    vs = _store()
+    results = vs.search("What was patient 002's hemoglobin A1c at the last visit?", top_k=6)
+    docs = {c.document_id for c, _ in results}
+    assert not any(d.startswith("clinical_note_") and d != "clinical_note_patient_002" for d in docs)
+
+
+def test_patient_scoped_query_reserves_slots_for_that_chart():
+    # Regression: the "denies active suicidal ideation" chunk ranked 7th under
+    # pure lexical similarity, below generic policy text.
+    vs = _store()
+    results = vs.search(
+        "For patient 003's telehealth behavioral health visit, what documentation does the payer policy "
+        "require, and was an in-person safety evaluation needed given the note's risk assessment?",
+        top_k=6,
+    )
+    assert any("denies active suicidal ideation" in c.text for c, _ in results)

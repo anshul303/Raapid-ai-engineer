@@ -33,7 +33,11 @@ field case).
 **Immediate fix.** Wrap parsing, validate against a declared schema, and on
 failure feed the validation error back to the model and ask it to re-emit
 (bounded retries), then fall back to a typed error status instead of crashing.
-That is exactly what `src/llm_client.py` + `src/schema.py` do.
+That is exactly what `agent_core.finalize_submission` does, and the
+truncation case is a real test: `test_truncated_json_arguments_are_repaired`
+feeds the loop `{"answer": "EF is 35%", "citations": [{"chunk_id": "clin` with
+`status="incomplete"` and asserts the parse error goes back to the model and
+the second attempt is accepted.
 
 **The underlying design flaw.** The real bug isn't the missing `try/except` —
 it's that the model's output was treated as a trusted data structure instead of
@@ -44,6 +48,14 @@ stop free-formatting JSON in prose at all and instead make the final answer a
 of "the model formatted it wrong" bugs rather than patching each instance, and
 you keep a repair loop for the residual cases (e.g. a value out of its allowed
 range).
+
+**What schema enforcement still doesn't catch.** OpenAI strict mode guarantees
+the JSON is *well-formed*; it says nothing about whether it's *true*. A
+perfectly valid `citations` entry can name a chunk that was never retrieved or
+"quote" a paraphrase. The original build trusted those fields once they parsed
+— the same flaw one layer up. `guardrails.verify_citations` now checks every
+citation against the chunks actually shown (ID, document, verbatim quote) and
+feeds failures into the same repair loop.
 
 ## 2. RAG vs. long-context vs. fine-tuning for HCC risk-adjustment coding
 
@@ -91,37 +103,46 @@ effective total to account for the tool-result turn.
 - Input: 50,000 × 2,600 = **130M input tokens/month**
 - Output: 50,000 × 500 = **25M output tokens/month**
 
-**Cost at a small/fast tier** (order-of-magnitude; use current published
-Anthropic pricing for the exact model at run time — e.g. a Haiku-class model):
-at roughly ~$1/M input and ~$5/M output, that's ≈ **$130 + $125 ≈ $250–$300 /
-month**. At a frontier tier (~$3/M in, ~$15/M out) the same workload is ≈
-**$390 + $375 ≈ $750–$800+/month**, i.e. ~3× more. These are LLM tokens only;
-embeddings for retrieval are pennies and can be precomputed.
+**Cost on `gpt-6-luna`** ($0.10/M input, $0.50/M output, OpenAI list price):
+130M × $0.10 + 25M × $0.50 = $13 + $12.50 ≈ **$26/month**, about **$0.0005 per
+chart**. That lines up with measured usage: the eval averaged ~2.1k input /
+~360 output tokens per model-backed query (≈$0.0004), and each response
+carries its own `usage` block, so this is checkable per request. At this price
+the LLM bill is a rounding error next to the human review step; token cost
+stops being the constraint, and accuracy and latency are what drive model
+choice. A frontier-tier model at ~10–30× the per-token price would put the
+same workload in the hundreds of dollars a month — still small, but the
+multiplier matters at RAAPID's real volumes. Retrieval embeddings are pennies
+and precomputed.
 
-**Latency:** dominated by the LLM round-trips. A small-tier single call is
-typically ~1–3s; with a tool call it's ~2 calls, so ~2–5s/doc wall-clock. Since
+**Latency:** dominated by the LLM round-trips. Measured on `gpt-6-luna`: ~2s
+for a single-call answer, 4–6s with a tool call (2–3 calls); p50 2.9s across
+the eval. Since
 docs are independent, throughput is a concurrency decision, not a per-doc one —
 batch/parallelize to hit the monthly volume comfortably.
 
 **Single highest-leverage cost reduction:** **right-size the model** — use the
-smallest tier that still passes the eval set, and reserve the frontier model
-(via a confidence/complexity router) only for the charts where the small model
-is low-confidence. That's the ~3× swing above, captured without materially
-hurting accuracy because the easy majority of charts don't need the big model.
-(Secondary levers: prompt-cache the static system prompt + guidelines, and cap
-output tokens.)
+smallest tier that still passes the eval set (here, `gpt-6-luna`), and route
+only the low-confidence or complex charts to a frontier model. That captures
+the 10–30× price gap on the easy majority of charts without materially hurting
+accuracy. (Secondary levers: the system prompt and policy text are identical
+across calls, so prompt caching cuts input cost further; cap output tokens;
+and skip the LLM entirely when retrieval is empty, which this build already
+does.)
 
 ## 4. Failure-mode audit of the Task 1 architecture
 
-Architecture: retriever → sufficiency guardrail → Claude tool-calling loop →
-schema validation/repair → typed JSON response (see `ARCHITECTURE.md`).
+Architecture: patient-scoped retriever → sufficiency guardrail → `gpt-6-luna`
+tool-calling loop → parse/schema/citation gate with repair → typed JSON response (see `ARCHITECTURE.md`).
 
 1. **Hallucinated / ungrounded answer** (model answers from parametric
    knowledge when retrieval is thin). **Control:** retrieval-sufficiency
    guardrail that refuses before the LLM call when nothing clears the
-   similarity threshold, *plus* mandatory per-claim citations and a grounding-
-   first system prompt. A reviewer can spot-check each cited quote against the
-   chunk.
+   similarity threshold, *plus* deterministic citation verification: every
+   cited chunk must have been retrieved and every quote must appear verbatim
+   in it, or the answer is bounced back for repair. Remaining gap: a real
+   quote that doesn't *entail* the claim — the next control is an entailment /
+   LLM-judge check (§5).
 2. **Malformed / schema-invalid structured output** (truncation, renamed field,
    out-of-range value). **Control:** API-enforced tool input schema +
    Pydantic validation + a bounded repair loop that feeds the validation error

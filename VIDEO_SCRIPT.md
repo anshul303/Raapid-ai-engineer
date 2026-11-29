@@ -6,7 +6,7 @@ Legend: **[SHOW]** = what's on screen · **[SAY]** = narration (read or paraphra
 
 1. **Decide the backend for recording.** Local Ollama answers can take 20s–several
    minutes per query — painful on camera. Two good options:
-   - *Smoothest:* set `LLM_PROVIDER=anthropic` + your key in `.env` so live
+   - *Smoothest:* set `LLM_PROVIDER=openai` + your `OPENAI_API_KEY` in `.env` (model `gpt-6-luna`) so live
      queries return in a few seconds. (Mention on camera that it also runs
      fully local on Ollama with no key — that's the `auto` default.)
    - *Fully local story:* keep Ollama, but **pre-warm** the model once before
@@ -17,7 +17,7 @@ Legend: **[SHOW]** = what's on screen · **[SAY]** = narration (read or paraphra
    `.venv/bin/python -m scripts.run_eval`
 3. Open these in tabs/windows ready to go: a terminal in the project dir,
    `ARCHITECTURE.md`, `data/corpus/` (one clinical note + one policy doc),
-   `src/prompts.py`, and `src/llm_client.py` (or `ollama_client.py`).
+   `src/prompts.py`, and `src/openai_client.py`, `src/agent_core.py`, and `src/guardrails.py`.
 4. Have the server ready to start: `.venv/bin/uvicorn app.main:app`.
 
 ---
@@ -47,7 +47,7 @@ can call real functions — an ICD-10 lookup, an eligibility check, a calculator
 and then it must return its answer through a schema-enforced JSON object with
 inline citations, a confidence score, and a status. Invalid output gets fed back
 and repaired. One more thing: the generation backend is pluggable — it runs on a
-local Ollama model with no API key, or on hosted Claude — same logic either way."
+local Ollama model with no API key, or on hosted OpenAI gpt-6-luna — same logic either way."
 
 ## 1:30 — Grounding: the corpus & chunking (~1 min)
 
@@ -95,8 +95,9 @@ corpus can't support — tomorrow's weather. Retrieval finds nothing above
 threshold, so it refuses *without* calling the model: status
 `refused_insufficient_context`, confidence zero. It doesn't guess." (optionally
 run the A1c cross-contamination case) "And here's a subtler one — I ask for
-patient 002's A1c, which only exists in a *different* patient's note. It still
-refuses rather than pulling the wrong patient's number. That confidence and
+patient 002's A1c, which only exists in a *different* patient's note. Retrieval
+is patient-scoped, so patient 001's note is never even shown to the model —
+there's no wrong number available to pull. That confidence and
 status field is exactly what a human reviewer would act on."
 
 ## 5:00 — Structured output, failure handling & tests (~1.5 min)
@@ -107,30 +108,32 @@ status field is exactly what a human reviewer would act on."
 .venv/bin/python -m pytest -v
 ```
 
-**[SAY]** "The output contract is a Pydantic schema — confidence must be 0–1,
-status must be one of a fixed set. If the model returns something invalid, the
-error is fed back and it gets a bounded number of repair attempts before we fall
-back to a typed error status — never a crash or a bad record. I handle five
-failure modes explicitly: empty retrieval, malformed output, the model answering
-in prose instead of calling the tool, a tool timeout, and the LLM backend being
-unavailable. These aren't just claims — here are 30 unit tests, all green, no
-network needed. The agent-loop tests use a fake client to prove the repair path
-and the tool-timeout handling deterministically."
+**[SAY]** "The output contract is a Pydantic schema — confidence 0–1, a fixed
+status set, a non-empty answer. The model submits through a strict-mode tool,
+so the JSON is well-formed at decode time — but well-formed isn't true. So
+every submission goes through a gate: parse, which catches truncated JSON;
+schema; and then citation verification — every cited chunk must actually have
+been retrieved and every quote must appear verbatim in it. Anything that fails
+is fed back and repaired, bounded, then falls through to a typed error status.
+Nine failure modes are handled explicitly, and these are 50 unit tests, all
+green, no network — the agent-loop tests drive a fake OpenAI client through
+every repair path."
 
-## 6:30 — Evaluation & an honest failure (~1 min)
+## 6:30 — Evaluation & what it caught (~1 min)
 
 **[SHOW]** `data/eval/eval_set.json` briefly, then `data/eval/eval_results.json`
-(or the saved terminal output showing `9/10 passed`).
+(or the terminal output showing `10/10 passed`).
 
-**[SAY]** "There's a ten-query eval set with expected documents, keywords, and
-refusal and tool flags, including three refusal traps. On the local 12B model it
-scores 9 out of 10. The one failure is worth showing on purpose: on a question
-that *was* answerable and *was* retrieved, the small local model over-refused.
-That's a real limitation — but notice it fails in the *safe* direction, a
-false-negative a human catches, not a hallucination. The hosted model handles
-it. An earlier run also caught a bug in my *own* eval, which I fixed — writing a
-good eval is itself error-prone, which is exactly why it's runnable and
-inspectable, not a one-time assertion."
+**[SAY]** "Ten queries with expected documents, keywords, refusal and tool
+flags, including three refusal traps. On gpt-6-luna it's 10 out of 10, about
+three seconds and four-hundredths of a cent per query. But the first run was 6
+out of 10, and none of the failures were the model. Chunking had a bug that
+silently dropped 15 to 30 percent of every clinical note from the index — the
+old test couldn't catch it because it chunked a string of A's. Policy chunks
+were crowding out the patient note. And on two refusals the model cited the
+evidence for refusing, which broke the citation contract — that's prompt v3.
+Every one of those has a regression test now. The lesson: when the eval
+fails, read the retrieval before you blame the model."
 
 ## 7:30 — API, safety, productionization & close (~1 min)
 
@@ -139,7 +142,7 @@ inspectable, not a one-time assertion."
 
 **[SAY]** "It's a real service — here's the FastAPI endpoint and interactive
 docs. A reviewer runs it with one command; with an API key it uses hosted
-Claude, without one it falls back to local Ollama automatically. On safety: this
+OpenAI gpt-6-luna, without one it falls back to local Ollama automatically. On safety: this
 surfaces *suggested* codes for a human reviewer — a human stays in the loop
 before anything touches a real chart or payer submission, because HCC capture is
 a compliance risk, not just a quality one. And running locally means data never
@@ -167,7 +170,7 @@ r=RagPipeline().answer_query('What is tomorrow weather forecast?'); print(r.stat
 # full scripted demo (5 queries incl. 2 refusals)
 .venv/bin/python -m scripts.demo
 
-# eval (shows 9/10)
+# eval (shows 10/10)
 .venv/bin/python -m scripts.run_eval
 
 # the service
@@ -182,4 +185,4 @@ r=RagPipeline().answer_query('What is tomorrow weather forecast?'); print(r.stat
 - Refusal via the model (A1c trap): **~30–60s**.
 - Multi-tool / long reasoning (q4-style): **up to several minutes** — show the
   saved eval result instead of running live.
-- On the Anthropic backend, all of the above are **a few seconds** each.
+- On the OpenAI backend (`gpt-6-luna`), all of the above are **2–6 seconds** each.

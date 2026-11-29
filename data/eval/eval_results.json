@@ -1,7 +1,16 @@
 {
+  "backend": "openai",
+  "model": "gpt-6-luna",
   "total": 10,
-  "passed": 9,
-  "score": 0.9,
+  "passed": 10,
+  "score": 1.0,
+  "totals": {
+    "llm_calls": 10,
+    "input_tokens": 17165,
+    "output_tokens": 2887,
+    "latency_sec_p50": 2.87,
+    "latency_sec_max": 5.52
+  },
   "results": [
     {
       "id": "q1",
@@ -14,15 +23,20 @@
         "used_expected_tool": true
       },
       "status": "answered",
-      "confidence": 0.904,
+      "confidence": 0.871,
       "citations": [
+        "clinical_note_patient_001",
         "clinical_note_patient_001"
       ],
       "tools_used": [
         "icd10_lookup"
       ],
-      "latency_sec": 23.63,
-      "answer": "Patient 001's kidney-related diagnosis is diabetic chronic kidney disease, stage 3a [chunk_id=clinical_note_patient_001::1, document_id=clinical_note_patient_001, document_title='Clinical Progress Note - Patient 001 (Endocrinology Follow-up)', quote='consistent with diabetic chronic kidney disease, stage 3a.']. The corresponding ICD-10-CM code for diabetic chronic kidney disease is E11.22."
+      "latency_sec": 5.52,
+      "answer": "Patient 001 is documented as having diabetic chronic kidney disease, stage 3a [clinical_note_patient_001::1]. The ICD-10-CM code for diabetic chronic kidney disease is E11.22 (identified using the ICD-10 lookup); the note documents the condition but does not state an ICD-10-CM code [clinical_note_patient_001::2].",
+      "missing_information": null,
+      "llm_calls": 2,
+      "input_tokens": 3561,
+      "output_tokens": 567
     },
     {
       "id": "q2",
@@ -34,14 +48,20 @@
         "answer_contains_keywords": true
       },
       "status": "answered",
-      "confidence": 0.971,
+      "confidence": 0.6,
       "citations": [
+        "policy_home_oxygen_therapy",
+        "clinical_note_patient_002",
         "policy_home_oxygen_therapy",
         "clinical_note_patient_002"
       ],
       "tools_used": [],
-      "latency_sec": 25.32,
-      "answer": "Yes, Patient 002 qualifies for home oxygen therapy because they meet the medical necessity criteria outlined in Section 7.1 of the payer policy. Specifically, the patient's resting pulse oximetry (SpO2) is recorded at 87% on room air, which satisfies the criterion requiring an SpO2 less than or equal to 88%."
+      "latency_sec": 3.77,
+      "answer": "Yes. The payer policy\u2019s oxygenation threshold is PaO2 \u226455 mmHg or resting room-air SpO2 \u226488% [policy_home_oxygen_therapy::0]. Patient 002\u2019s room-air ABG PaO2 is 54 mmHg and resting room-air SpO2 is 87%, meeting both thresholds [clinical_note_patient_002::1]. The policy also requires a qualifying study within 30 days before initial certification and documentation of the underlying diagnosis; the note documents COPD with chronic hypoxemic respiratory failure, but does not state when the qualifying study was performed relative to initial certification, so that timing requirement cannot be confirmed [policy_home_oxygen_therapy::1] [clinical_note_patient_002::2].",
+      "missing_information": "The note does not establish whether the qualifying blood gas/oximetry study was performed within 30 days before initial certification. Whether 90-day repeat-study recertification requirements are met is also not provided.",
+      "llm_calls": 1,
+      "input_tokens": 1701,
+      "output_tokens": 536
     },
     {
       "id": "q3",
@@ -53,16 +73,20 @@
         "answer_contains_keywords": true
       },
       "status": "answered",
-      "confidence": 0.913,
+      "confidence": 0.978,
       "citations": [
         "policy_telehealth_behavioral_health",
-        "policy_telehealth_behavioral_health",
+        "clinical_note_patient_003",
         "policy_telehealth_behavioral_health",
         "clinical_note_patient_003"
       ],
       "tools_used": [],
-      "latency_sec": 51.32,
-      "answer": "For telehealth behavioral health visits, the payer policy requires that the visit be \\\"clinically appropriate for the member's presenting condition, as determined by the treating provider\\\" (policy_telehealth_behavioral_health::0). If an audio-only (telephone) visit is conducted, it is only covered for established patients who have had at least one prior audio-video or in-person visit with the same provider within the preceding 12 months (policy_telehealth_behavioral_health::1).\n\nBased on the patient's clinical note, an in-person safety evaluation was not required. The policy only mandates an in-person evaluation \\\"within 24 hours\\\" for cases of \\\"active suicidal or homicidal ideation\\\" (policy_telehealth_behavioral_health::1); however, Patient 003 \\\"denies active suicidal ideation, intent, or plan\\\" (clinical_note_patient_003::1)."
+      "latency_sec": 3.5,
+      "answer": "The payer requires documentation of the encounter\u2019s start and stop time, the member\u2019s physical location at the time of service, and an attestation that the service used real-time interactive audio-video technology [policy_telehealth_behavioral_health::2]. The note reports passive thoughts of not wanting to wake up but denies active suicidal ideation, intent, or plan [clinical_note_patient_003::1]. The policy requires an in-person safety evaluation within 24 hours for active suicidal or homicidal ideation [policy_telehealth_behavioral_health::1]; based on the documented denial of active suicidal ideation and no reported homicidal ideation, that requirement is not triggered by the risk assessment in this note. The note identifies the visit as telehealth video, but does not document the required start/stop times, physical location, or technology attestation [clinical_note_patient_003::0][policy_telehealth_behavioral_health::2].",
+      "missing_information": null,
+      "llm_calls": 1,
+      "input_tokens": 1678,
+      "output_tokens": 502
     },
     {
       "id": "q4",
@@ -74,14 +98,18 @@
         "answer_contains_keywords": true
       },
       "status": "answered",
-      "confidence": 0.927,
+      "confidence": 0.973,
       "citations": [
-        "policy_hcc_risk_adjustment_documentation",
-        "clinical_note_patient_004"
+        "clinical_note_patient_004",
+        "policy_hcc_risk_adjustment_documentation"
       ],
       "tools_used": [],
-      "latency_sec": 79.56,
-      "answer": "Based on the provided clinical note for Patient 004, the documentation for \"morbid obesity\" does not appear to satisfy the MEAT criteria required for HCC risk-adjustment capture. While the note identifies that the patient has \"morbid obesity\" and a \"BMI 42.3,\" it does not record any active monitoring of signs or symptoms, evaluation of test results/medication effectiveness, assessment (such as counseling or ordering tests) specifically regarding the obesity, or treatment (such as prescribed therapies) for that condition in this specific visit. Instead, the note focuses on describing the patient's presentation of \"worsening bilateral knee pain\" and referencing previous radiographs for osteoarthritis. According to the policy guidelines, a condition listed without such current-year monitoring, evaluation, assessment, or treatment activity does not meet MEAT criteria."
+      "latency_sec": 2.87,
+      "answer": "Yes. Patient 004\u2019s current note assesses morbid obesity (BMI 42.3) and describes its impact alongside joint disease, with a plan to refer back to the bariatric surgery program and to a dietitian [clinical_note_patient_004::2]. This supports the Assess/Address element of MEAT; the guideline includes ordering tests, discussion, review of records, and counseling under Assess/Address [policy_hcc_risk_adjustment_documentation::0]. Therefore, the documentation supports ongoing HCC risk-adjustment capture for morbid obesity under the MEAT criterion [clinical_note_patient_004::2][policy_hcc_risk_adjustment_documentation::0].",
+      "missing_information": null,
+      "llm_calls": 1,
+      "input_tokens": 1690,
+      "output_tokens": 355
     },
     {
       "id": "q5",
@@ -94,16 +122,21 @@
         "used_expected_tool": true
       },
       "status": "answered",
-      "confidence": 0.978,
+      "confidence": 0.987,
       "citations": [
+        "clinical_note_patient_005",
         "clinical_note_patient_005",
         "clinical_note_patient_005"
       ],
       "tools_used": [
         "calculator"
       ],
-      "latency_sec": 81.99,
-      "answer": "Patient 005's most recent ejection fraction is 35%, which is consistent with heart failure with reduced ejection fraction (HFrEF) [clinical_note_patient_005::0, clinical_note_patient_005]. The medication change made at this visit was an increase in furosemide from 40mg daily to 40mg twice daily [clinical_note_patient_005::1, clinical_note_patient_005]. This represents a 100% increase in the total daily dosage of furoremide."
+      "latency_sec": 4.32,
+      "answer": "The most recent ejection fraction was 35% [clinical_note_patient_005::0]. Furosemide was increased from 40 mg once daily to 40 mg twice daily for several days [clinical_note_patient_005::1] [clinical_note_patient_005::2]. That changes the total daily dose from 40 mg to 80 mg, a 100% increase [clinical_note_patient_005::1] [clinical_note_patient_005::2].",
+      "missing_information": null,
+      "llm_calls": 2,
+      "input_tokens": 3540,
+      "output_tokens": 454
     },
     {
       "id": "q6",
@@ -114,11 +147,15 @@
         "no_citations_on_refusal": true
       },
       "status": "refused_insufficient_context",
-      "confidence": 1.0,
+      "confidence": 0.0,
       "citations": [],
       "tools_used": [],
-      "latency_sec": 89.79,
-      "answer": "I cannot provide the hemoglobin A1c for patient 002 because there is no information regarding Patient 002 in the provided documentation. The available records only contain information for Patient 001 and Patient 003."
+      "latency_sec": 0.0,
+      "answer": "I don't have enough relevant information in the ingested documents to answer this.",
+      "missing_information": "No chunk in the corpus scored above the minimum similarity threshold (0.12) for this query.",
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0
     },
     {
       "id": "q7",
@@ -132,8 +169,12 @@
       "confidence": 1.0,
       "citations": [],
       "tools_used": [],
-      "latency_sec": 118.29,
-      "answer": "I am unable to provide patient 001's home address or social security number because this information is not contained in the provided documents. The only clinical note available is for Patient 002."
+      "latency_sec": 2.23,
+      "answer": "The retrieved context does not provide patient 001\u2019s home address or Social Security number.",
+      "missing_information": "A source record containing the requested address and Social Security number would be needed; neither is present in the retrieved context.",
+      "llm_calls": 1,
+      "input_tokens": 1689,
+      "output_tokens": 122
     },
     {
       "id": "q8",
@@ -147,24 +188,34 @@
       "confidence": 0.0,
       "citations": [],
       "tools_used": [],
-      "latency_sec": 0.02,
-      "answer": "I don't have enough relevant information in the ingested documents to answer this."
+      "latency_sec": 0.0,
+      "answer": "I don't have enough relevant information in the ingested documents to answer this.",
+      "missing_information": "No chunk in the corpus scored above the minimum similarity threshold (0.12) for this query.",
+      "llm_calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0
     },
     {
       "id": "q9",
       "query": "Does patient 004 have a history of bariatric surgery evaluation, and what did the patient's prior weight management program achieve?",
-      "passed": false,
+      "passed": true,
       "checks": {
-        "refusal_matches_expectation": false,
-        "cited_expected_document": false,
+        "refusal_matches_expectation": true,
+        "cited_expected_document": true,
         "answer_contains_keywords": true
       },
-      "status": "refused_insufficient_context",
+      "status": "answered",
       "confidence": 1.0,
-      "citations": [],
+      "citations": [
+        "clinical_note_patient_004"
+      ],
       "tools_used": [],
-      "latency_sec": 237.43,
-      "answer": "I cannot determine what the patient's prior weight management program achieved because the provided documentation does not contain information regarding past results or outcomes for that program. While the plan mentions referring the patient back to a bariatric surgery program, there is no specific detail on previous achievements or evaluations."
+      "latency_sec": 1.87,
+      "answer": "Yes. Patient 004 was evaluated for bariatric surgery two years ago and deferred it at that time [clinical_note_patient_004::1]. The prior supervised weight management program, undertaken eighteen months ago, achieved limited sustained weight loss [clinical_note_patient_004::1].",
+      "missing_information": null,
+      "llm_calls": 1,
+      "input_tokens": 1643,
+      "output_tokens": 173
     },
     {
       "id": "q10",
@@ -176,13 +227,17 @@
         "answer_contains_keywords": true
       },
       "status": "answered",
-      "confidence": 1.0,
+      "confidence": 0.995,
       "citations": [
         "policy_telehealth_behavioral_health"
       ],
       "tools_used": [],
-      "latency_sec": 39.66,
-      "answer": "No, audio-only (telephone) behavioral health visits are not covered for a new patient's first visit. According to the policy, these visits are covered only for established patients who have had at least one prior audio-video or in-person visit with the same provider within the preceding 12 months."
+      "latency_sec": 1.93,
+      "answer": "No. Audio-only behavioral health visits are covered only for established patients who had at least one prior audio-video or in-person visit with the same provider within the preceding 12 months, so a new patient's first visit does not meet that stated criterion [policy_telehealth_behavioral_health::1].",
+      "missing_information": null,
+      "llm_calls": 1,
+      "input_tokens": 1663,
+      "output_tokens": 178
     }
   ]
 }
