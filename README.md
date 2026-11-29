@@ -3,6 +3,8 @@
 **Grounded answers from clinical and policy documents, without inventing facts.**
 Submission for RAAPID's Applied AI Engineer take-home.
 
+**[▶ Watch the 6-minute walkthrough video](https://drive.google.com/file/d/1oDL0HEGGWCw90AO5WrxrB9Jb-wi1anNf/view?usp=sharing)**
+
 Retrieval, chunking, schema validation and repair, the tool-calling loop, and
 refusal and confidence logic are **hand-written and visible**, not hidden in a
 framework chain, because the assignment grades how these systems fail and how
@@ -21,7 +23,7 @@ you engineer around it.
 | **Task 1 code** (grounded RAG micro-service) | This repo: [`src/`](src), [`app/main.py`](app/main.py), [`scripts/`](scripts), [`tests/`](tests) |
 | **Architecture note** (1–2 pages): architecture, prompt and reasoning design, grounding and guardrails, eval results, known limitations, productionization | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | **Task 2 written answers**: debug it, RAG vs long-context vs fine-tuning, cost and latency, failure-mode audit, evaluation, deployment call | [`TASK2.md`](TASK2.md) |
-| **Walkthrough video** (6 min, 1080p, narrated) | **Video link:** _add after upload_ · source: [`video/`](video) ([how it's built](video/README.md)) · presenter script: [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) |
+| **Walkthrough video** (6 min, 1080p, narrated) | **[▶ Watch on Google Drive](https://drive.google.com/file/d/1oDL0HEGGWCw90AO5WrxrB9Jb-wi1anNf/view?usp=sharing)** · source: [`video/`](video) ([how it's built](video/README.md)) · presenter script: [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) |
 | **Eval results** | Main set: [`data/eval/eval_results.json`](data/eval/eval_results.json) · held-out: [`data/eval/eval_results_holdout.json`](data/eval/eval_results_holdout.json) · prompt baselines: [`v1`](data/eval/eval_results_prompt_v1.json), [`v3`](data/eval/eval_results_prompt_v3.json) |
 | **Live end-to-end run** (includes refusals) | [`data/demo/demo_transcript.md`](data/demo/demo_transcript.md) |
 | **Appendix**: failure-mode table, chunking bug, prompt changelog v1→v4, eval history, audit fixes | [`docs/APPENDIX.md`](docs/APPENDIX.md) |
