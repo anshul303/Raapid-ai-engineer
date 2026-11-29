@@ -1,0 +1,7 @@
+Title: Clinical Progress Note - Patient 002 (Pulmonology Follow-up)
+
+Patient is a 67-year-old with a 40 pack-year smoking history (quit 3 years ago) presenting with worsening dyspnea on exertion and increased sputum production over the past week, consistent with acute exacerbation of chronic obstructive pulmonary disease (COPD), GOLD stage III.
+
+Patient has been on home oxygen therapy at 2 liters per minute via nasal cannula for the past 14 months. Most recent arterial blood gas on room air showed PaO2 of 54 mmHg, and resting pulse oximetry on room air reads 87%. Patient uses tiotropium daily and albuterol as needed, with a short course of prednisone and azithromycin prescribed for the current exacerbation.
+
+Spirometry from three months ago: FEV1 38% predicted, FEV1/FVC ratio 0.52. Patient denies fever. Lungs with diffuse expiratory wheezing and prolonged expiratory phase. Assessment: COPD with acute exacerbation, chronic hypoxemic respiratory failure requiring long-term home oxygen. Plan: continue home oxygen, complete steroid taper, pulmonary rehabilitation referral, follow-up in 2 weeks or sooner if symptoms worsen.

@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+pydantic
+anthropic
+ollama
+scikit-learn
+numpy
+python-dotenv
+pytest
+httpx

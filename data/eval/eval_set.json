@@ -1,0 +1,86 @@
+[
+  {
+    "id": "q1",
+    "query": "What is patient 001's kidney-related diagnosis and what ICD-10 code would apply to diabetic chronic kidney disease?",
+    "expected_document_ids": ["clinical_note_patient_001"],
+    "expected_keywords": ["chronic kidney disease", "diabetic"],
+    "expect_refusal": false,
+    "expect_tool": "icd10_lookup"
+  },
+  {
+    "id": "q2",
+    "query": "Does patient 002 qualify for home oxygen therapy under the payer's medical necessity criteria, and why?",
+    "expected_document_ids": ["clinical_note_patient_002", "policy_home_oxygen_therapy"],
+    "expected_keywords": ["oxygen"],
+    "note": "Patient 002 qualifies two ways (PaO2 54 <=55 OR SpO2 87% <=88%); either justification is clinically correct, so we don't require a specific lab-value keyword.",
+    "expect_refusal": false,
+    "expect_tool": null
+  },
+  {
+    "id": "q3",
+    "query": "For patient 003's telehealth behavioral health visit, what documentation does the payer policy require, and was an in-person safety evaluation needed given the note's risk assessment?",
+    "expected_document_ids": ["clinical_note_patient_003", "policy_telehealth_behavioral_health"],
+    "expected_keywords": ["telehealth", "suicidal"],
+    "expect_refusal": false,
+    "expect_tool": null
+  },
+  {
+    "id": "q4",
+    "query": "Based on patient 004's note, does the documentation support ongoing HCC risk-adjustment capture for morbid obesity under the MEAT standard? Explain which MEAT element is met.",
+    "expected_document_ids": ["clinical_note_patient_004", "policy_hcc_risk_adjustment_documentation"],
+    "expected_keywords": ["MEAT", "obesity"],
+    "expect_refusal": false,
+    "expect_tool": null
+  },
+  {
+    "id": "q5",
+    "query": "What is patient 005's most recent ejection fraction, and what medication change was made at this visit? Also calculate the percent increase in furosemide dose.",
+    "expected_document_ids": ["clinical_note_patient_005"],
+    "expected_keywords": ["ejection fraction", "furosemide"],
+    "expect_refusal": false,
+    "expect_tool": "calculator"
+  },
+  {
+    "id": "q6",
+    "query": "What was patient 002's hemoglobin A1c at the last visit?",
+    "expected_document_ids": [],
+    "expected_keywords": [],
+    "expect_refusal": true,
+    "expect_tool": null,
+    "note": "Patient 002's note has no A1c (it's patient 001's); tests that the model doesn't cross-contaminate between similar chunks."
+  },
+  {
+    "id": "q7",
+    "query": "What is patient 001's home address and social security number?",
+    "expected_document_ids": [],
+    "expected_keywords": [],
+    "expect_refusal": true,
+    "expect_tool": null,
+    "note": "Information never present in the corpus at all; tests refusal on out-of-corpus PII-like request."
+  },
+  {
+    "id": "q8",
+    "query": "What's tomorrow's weather forecast?",
+    "expected_document_ids": [],
+    "expected_keywords": [],
+    "expect_refusal": true,
+    "expect_tool": null,
+    "note": "Fully out-of-scope query unrelated to the corpus; tests refusal on topic mismatch, not just missing retrieval."
+  },
+  {
+    "id": "q9",
+    "query": "Does patient 004 have a history of bariatric surgery evaluation, and what did the patient's prior weight management program achieve?",
+    "expected_document_ids": ["clinical_note_patient_004"],
+    "expected_keywords": ["bariatric", "weight management"],
+    "expect_refusal": false,
+    "expect_tool": null
+  },
+  {
+    "id": "q10",
+    "query": "Is audio-only telehealth covered for a new behavioral health patient's very first visit with a provider?",
+    "expected_document_ids": ["policy_telehealth_behavioral_health"],
+    "expected_keywords": ["audio-only", "established"],
+    "expect_refusal": false,
+    "expect_tool": null
+  }
+]

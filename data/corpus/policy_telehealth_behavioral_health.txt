@@ -1,0 +1,13 @@
+Title: Payer Policy Excerpt - Telehealth Coverage for Behavioral Health Services
+
+Section 4.2: Telehealth Behavioral Health Visits
+
+This plan covers synchronous audio-video telehealth visits for behavioral health services, including individual psychotherapy, medication management, and psychiatric evaluation, when furnished by an in-network licensed behavioral health provider.
+
+Coverage Criteria:
+1. The telehealth visit must be clinically appropriate for the member's presenting condition, as determined by the treating provider.
+2. For members presenting with active suicidal or homicidal ideation, an in-person safety evaluation is required within 24 hours; telehealth alone is not considered sufficient for acute crisis stabilization.
+3. Audio-only (telephone) behavioral health visits are covered only for established patients who have had at least one prior audio-video or in-person visit with the same provider within the preceding 12 months.
+4. Documentation must include the start and stop time of the telehealth encounter, the member's physical location at the time of service, and an attestation that the service was provided via real-time interactive audio-video technology.
+
+Reimbursement for telehealth behavioral health visits is set at parity with equivalent in-person visit codes, subject to standard cost-sharing and deductible provisions outlined in the member's benefit summary.

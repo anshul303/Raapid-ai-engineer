@@ -1,0 +1,7 @@
+Title: Clinical Progress Note - Patient 005 (Cardiology Follow-up)
+
+Patient is a 71-year-old with a history of ischemic cardiomyopathy presenting for routine heart failure follow-up. Most recent echocardiogram, performed one month ago, shows left ventricular ejection fraction of 35%, consistent with heart failure with reduced ejection fraction (HFrEF).
+
+Patient reports mild increase in lower extremity edema over the past week but denies orthopnea, paroxysmal nocturnal dyspnea, or weight gain greater than 3 pounds. Current weight is stable at baseline. Medications include carvedilol, lisinopril, spironolactone, and furosemide 40mg daily, with good adherence reported.
+
+On exam, jugular venous pressure mildly elevated, trace bilateral lower extremity edema, lungs clear to auscultation bilaterally. Assessment: Heart failure with reduced ejection fraction (EF 35%), ischemic etiology, currently compensated with mild volume overload. Plan: increase furosemide to 40mg twice daily for several days, recheck basic metabolic panel in one week, continue guideline-directed medical therapy, follow up in one month or sooner if symptoms worsen.

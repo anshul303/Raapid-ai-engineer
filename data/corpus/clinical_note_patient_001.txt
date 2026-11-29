@@ -1,0 +1,7 @@
+Title: Clinical Progress Note - Patient 001 (Endocrinology Follow-up)
+
+Patient is a 58-year-old presenting for routine follow-up of type 2 diabetes mellitus, diagnosed approximately nine years ago. Most recent hemoglobin A1c was 8.2%, up from 7.6% six months prior, indicating worsening glycemic control. Patient reports inconsistent adherence to metformin 1000mg twice daily due to gastrointestinal side effects.
+
+On exam, blood pressure 148/92, BMI 34.1. Monofilament testing reveals decreased sensation in bilateral feet, consistent with diabetic peripheral neuropathy. Urinalysis from last visit showed microalbuminuria (installation of 85 mg/g creatinine), and most recent eGFR was 52 mL/min/1.73m2, consistent with diabetic chronic kidney disease, stage 3a.
+
+Assessment: Type 2 diabetes mellitus with diabetic chronic kidney disease and diabetic peripheral neuropathy, poorly controlled. Plan: increase metformin dose as tolerated, add SGLT2 inhibitor for renal protection, refer to nephrology, continue podiatry follow-up for neuropathy monitoring. Patient counseled extensively on dietary modification and the importance of glycemic control to slow progression of nephropathy.

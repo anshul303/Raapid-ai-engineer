@@ -1,0 +1,12 @@
+Title: Payer Policy Excerpt - Home Oxygen Therapy Coverage Criteria
+
+Section 7.1: Medical Necessity Criteria for Home Oxygen Therapy
+
+Home oxygen therapy is considered medically necessary when ALL of the following criteria are met:
+
+1. Arterial blood gas (ABG) showing PaO2 less than or equal to 55 mmHg, OR resting pulse oximetry (SpO2) less than or equal to 88%, measured on room air at rest; OR
+2. PaO2 of 56-59 mmHg (or SpO2 of 89%) in the presence of dependent edema suggesting congestive heart failure, cor pulmonale, or documented pulmonary hypertension, or hematocrit greater than 56%.
+3. A qualifying blood gas or oximetry study must be performed within the 30 days prior to initial certification, and recertification with a repeat study is required at 90 days for continued coverage beyond the initial period.
+4. The treating provider must document the underlying diagnosis necessitating oxygen therapy (e.g., COPD, interstitial lung disease, pulmonary hypertension) in the medical record.
+
+Portable oxygen systems are covered as a supplemental benefit only when the member is also approved for a stationary home oxygen system and documentation supports mobility outside the home. Oxygen concentrator rental, rather than purchase, is the default reimbursement mechanism for the first 36 months of continuous use.

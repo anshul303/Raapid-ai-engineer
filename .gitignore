@@ -1,0 +1,8 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+.pytest_cache/
+.claude/settings.local.json
+# Note: data/eval/eval_results.json IS committed on purpose as eval evidence.

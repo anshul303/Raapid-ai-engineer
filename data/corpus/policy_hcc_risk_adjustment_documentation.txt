@@ -1,0 +1,14 @@
+Title: Coding Guideline Excerpt - HCC Risk Adjustment Documentation Requirements
+
+Section 2.3: MEAT Criteria for Hierarchical Condition Category (HCC) Code Capture
+
+For a chronic condition to be validly captured as a Hierarchical Condition Category (HCC) for risk adjustment purposes, the condition's documentation in the medical record during the applicable calendar year must satisfy at least one element of the MEAT standard:
+
+- Monitor: signs, symptoms, disease progression, or disease regression.
+- Evaluate: test results, medication effectiveness, or physiologic response.
+- Assess/Address: ordering tests, discussion, review of records, counseling.
+- Treat: medications, therapies, or other modalities.
+
+A condition listed only in a patient's past medical history, problem list, or an assessment copied forward from a prior note without any current-year monitoring, evaluation, assessment, or treatment activity does NOT meet MEAT criteria and should not be submitted for risk adjustment in the current reporting period.
+
+Documentation must also reflect the provider's clinical decision-making (not merely a diagnosis code), be signed and dated by a qualified treating provider, and be specific enough to support the assigned ICD-10-CM code (e.g., specifying diabetic complications and affected organ systems rather than an unspecified diabetes code). Coders identifying conditions that appear to lack current-year MEAT support should flag the chart for provider query rather than submitting the code independently.

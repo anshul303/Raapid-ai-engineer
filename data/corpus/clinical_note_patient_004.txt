@@ -1,0 +1,7 @@
+Title: Clinical Progress Note - Patient 004 (Orthopedics / Weight Management Follow-up)
+
+Patient is a 52-year-old with morbid obesity, BMI 42.3, presenting with worsening bilateral knee pain, most pronounced on the right, consistent with moderate to severe osteoarthritis confirmed on prior knee radiographs showing joint space narrowing and osteophyte formation.
+
+Patient has previously undergone nutrition counseling and a supervised weight management program eighteen months ago with limited sustained weight loss. Patient was evaluated for bariatric surgery two years ago but deferred at that time. Current medications include acetaminophen and intermittent NSAID use for knee pain, with limited relief.
+
+Assessment: Morbid obesity (BMI 42.3) and bilateral knee osteoarthritis, right greater than left, significantly impacting mobility and quality of life. Plan: refer back to bariatric surgery program given BMI and comorbid joint disease, orthopedic referral for consideration of right knee intra-articular injection versus surgical evaluation, continue weight-bearing exercise as tolerated, dietitian referral.

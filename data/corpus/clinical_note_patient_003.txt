@@ -1,0 +1,7 @@
+Title: Clinical Progress Note - Patient 003 (Behavioral Health Follow-up)
+
+Patient is a 41-year-old presenting via telehealth video visit for management of major depressive disorder, recurrent episode, severe, without psychotic features. This is the patient's third documented depressive episode, with prior episodes in 2019 and 2022, each requiring medication adjustment.
+
+Patient reports depressed mood most of the day, anhedonia, poor sleep (early morning awakening), and low energy for the past six weeks, with passive thoughts of not wanting to wake up but denies active suicidal ideation, intent, or plan. PHQ-9 score today is 19, consistent with severe depression (up from 14 at last visit).
+
+Patient currently on sertraline 100mg daily, started four months ago. Given inadequate response, plan is to augment with bupropion XL 150mg daily and increase frequency of therapy sessions to weekly. Safety plan reviewed in detail, including crisis line information. Patient agreeable to close telehealth follow-up in two weeks to reassess risk and medication response.
