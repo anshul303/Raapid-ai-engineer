@@ -3,7 +3,12 @@ import time
 from src import config
 from src.chunking import chunk_corpus
 from src.corpus import load_corpus
-from src.guardrails import ANSWERING_STATUSES, blended_confidence, is_retrieval_sufficient
+from src.guardrails import (
+    ANSWERING_STATUSES,
+    blended_confidence,
+    is_retrieval_sufficient,
+    requested_direct_identifiers,
+)
 from src.llm import LLMUnavailableError, generate
 from src.retriever import VectorStore
 from src.schema import QueryResponse, Usage
@@ -25,9 +30,30 @@ class RagPipeline:
         return response
 
     def _answer(self, query: str) -> QueryResponse:
+        # Policy guard: direct identifiers are never returned, so refuse before
+        # retrieval -- no chart text is read and nothing reaches the LLM.
+        identifiers = requested_direct_identifiers(query)
+        if identifiers:
+            return QueryResponse(
+                query=query,
+                answer=(
+                    "This service does not disclose direct patient identifiers. Ask about clinical "
+                    "content (diagnoses, results, plans) or policy criteria instead."
+                ),
+                citations=[],
+                tool_calls=[],
+                confidence=0.0,
+                status="refused_out_of_scope",
+                missing_information=(
+                    "Request for direct identifier(s) refused by policy before retrieval: "
+                    + ", ".join(identifiers)
+                    + "."
+                ),
+            )
+
         scored_chunks = self.vector_store.search(query, top_k=config.TOP_K)
 
-        # Failure mode 1: empty/weak retrieval -> refuse without an LLM call.
+        # Failure mode: empty/weak retrieval -> refuse without an LLM call.
         if not is_retrieval_sufficient(scored_chunks):
             return QueryResponse(
                 query=query,
@@ -42,7 +68,7 @@ class RagPipeline:
                 ),
             )
 
-        # Failure mode 2: LLM backend unavailable after retries.
+        # Failure mode: LLM backend unavailable after retries.
         try:
             response = generate(query, scored_chunks)
         except LLMUnavailableError as exc:

@@ -6,7 +6,9 @@ changelog, audit fixes) is in [`docs/APPENDIX.md`](docs/APPENDIX.md).
 ## 1. Architecture
 
 ```
-query ─► TF-IDF retriever (patient-scoped, ≤3 chunks/doc, top-6)
+query ─► identifier guard (SSN, address, DOB, phone…) ─► refused_out_of_scope (no retrieval)
+           ▼
+         TF-IDF retriever (patient-scoped, ≤3 chunks/doc, top-6)
            │ top score < 0.12 ─► refused_insufficient_context (no LLM call)
            ▼
          tool-calling loop (OpenAI gpt-6-luna, or local Ollama)
@@ -54,104 +56,93 @@ them can be run with `PROMPT_VERSION` (default `v4`). In summary:
   refused, not answered with "it doesn't say". A real partial answer goes in a
   separate `partially_answered` status.
 
-Measured on the final eval set: v1 70% (7/10), v3 80% (8/10, failing exactly the two v4-motivating refusals q8/q9), v4 100% over 3 runs (10/10 every run).
+Measured on the main eval set: v1 80%, v3 90% (fails q9, a v4-motivating refusal), v4 97% over 3 runs (9/10 every run). The held-out set, which no prompt was tuned on, is in §4.
 
 ## 3. Grounding and guardrails
 
-- **Retrieval floor:** below the similarity threshold, the service refuses
-  without calling the LLM.
-- **Patient scoping:** a query naming one patient ("patient 3", "pt 2",
-  "patient #3") never sees another patient's note. This prevents
-  cross-contamination and, with real data, limits how much PHI is exposed.
-- **Answer gate** (deterministic; any failure goes back to the model for
-  repair):
-  - Every citation names a retrieved chunk and the right document.
-  - Each quote is at least 3 words and appears verbatim in that chunk.
-  - Every inline marker names a retrieved chunk.
-  - Every ICD-10 code and number in the answer appears in a retrieved chunk,
-    the query, or a tool output. A code the model "remembered" is rejected.
-  - Refusals carry no citations.
-- **Statuses:**
-  - `answered`
-  - `partially_answered`: applied automatically to an answer that also names
-    a gap in `missing_information`
-  - `refused_insufficient_context` / `refused_out_of_scope`
-  - `error_invalid_output` / `error_llm_unavailable`
-- **Confidence** means how well the context supports *the answer returned*.
-  - It blends retrieval strength with the model's self-report.
-  - Every refusal is 0.0.
-  - A partial answer is multiplied by 0.6 rather than clamped, so it still
-    separates strong partials from weak ones.
-  - A reviewer can sort a queue by it.
+- **Identifier guard:** requests for direct identifiers (SSN, home address,
+  DOB, phone, email) are refused in code before retrieval
+  (`refused_out_of_scope`). The model used to refuse them as "insufficient
+  context", which holds only while no chart contains an SSN.
+- **Retrieval floor:** below the similarity threshold, refuse with no LLM call.
+- **Patient scoping:** a query naming one patient ("patient 3", "pt 2") never
+  sees another patient's note, which prevents cross-contamination and limits
+  PHI exposure.
+- **Answer gate** (deterministic; failures go back to the model for repair):
+  every citation names a retrieved chunk and its document; each quote is ≥3
+  words and verbatim; every inline marker names a retrieved chunk; every
+  ICD-10 code and number appears in a chunk, the query, or a tool output (a
+  "remembered" code is rejected); refusals carry no citations.
+- **Statuses:** `answered`, `partially_answered` (set automatically when an
+  answer names a gap in `missing_information`), `refused_insufficient_context`,
+  `refused_out_of_scope`, `error_invalid_output`, `error_llm_unavailable`.
+- **Confidence** is support for *the returned answer*: retrieval strength
+  blended with the model's self-report, 0.0 on every refusal, ×0.6 for a
+  partial. A reviewer can sort a queue by it.
 - **Human in the loop:** outputs are *suggested* codes and coverage reads. A
-  qualified coder signs off before anything reaches a chart or a payer
-  submission. HCC capture needs MEAT judgment, and a false positive is a
-  compliance and False Claims Act risk, not just a quality miss.
-- **PHI, if pointed at real data:**
-  - Run in a BAA-covered environment.
-  - Encrypt data in transit and at rest.
-  - Send the model only patient-scoped chunks, de-identified where possible.
-  - Use zero-retention, no-training API terms.
-  - Keep audit logs of chunk IDs and statuses, not raw query text (the API
-    already avoids logging queries).
-  - Use role-based access to the logs.
+  qualified coder signs off before anything reaches a chart or payer
+  submission: HCC capture needs MEAT judgment, and a false positive is a
+  compliance and False Claims Act risk.
+- **PHI on real data:** BAA-covered environment; encryption in transit and at
+  rest; only patient-scoped, de-identified-where-possible chunks sent to a
+  zero-retention, no-training endpoint; audit logs of chunk IDs and statuses,
+  not query text (the API already doesn't log queries); role-based log access.
 
 ## 4. Evaluation
 
-`scripts/run_eval.py` scores 10 queries (`data/eval/eval_set.json`). Each case
-checks:
+`scripts/run_eval.py` checks, per case: refusal vs. expectation (and, where
+set, the exact status), chunk-level citations, **expected values** (e.g.
+`E11.22`), keywords, and tool use (where set, the tool's arguments).
+`--runs N` reports pass rate and pass^k; `--prompt` compares versions.
 
-- whether the refusal matches the expectation
-- citations at chunk level (each expected group must be cited, and every
-  expected document)
-- **expected values** (e.g. `E11.22`, `100%`)
-- keywords
-- expected tool use
-
-Four cases are refusals. The cross-patient A1c trap is decided before the LLM
-by scoping plus the retrieval floor. The PII request, the HCC-category mapping
-(no mapping in the corpus) and metformin side effects all reach the model.
-`--runs N` reports a per-case pass rate and pass^k (passed every run).
-`--prompt` and `--out` let prompt versions be compared.
+The **main set** (10 cases; 4 refusals, 2 decided in code) is the one the
+prompts were iterated on, so it is a regression set. The **held-out set**
+(`--set holdout`, 7 cases) was written after v4 was frozen: `eligibility_check`
+with the member ID from the chart, a second ICD lookup, a paraphrase probe, a
+policy-only fact, two new refusal traps, and a second identifier request.
 
 | Run | Pass rate | pass^3 | Tokens in/out | p50 latency |
 |---|---|---|---|---|
-| v4, gpt-6-luna, 3 runs | 100% | 10/10 | 67.2k / 11.5k (30 queries) | 3.4s |
-| v3, gpt-6-luna, 1 run | 80% | — | 20.7k / 4.4k | 4.7s |
-| v1, gpt-6-luna, 1 run | 70% | — | 27.3k / 8.6k | 8.4s |
+| v4, held-out, 3 runs | 100% | 7/7 | 42.0k / 3.0k (21 queries) | 1.7s |
+| v4, main, 3 runs | 97% | 9/10 | 59.4k / 10.5k (30 queries) | 2.9s |
+| v3, main, 1 run | 90% | — | 19.2k / 3.9k | 3.1s |
+| v1, main, 1 run | 80% | — | 28.1k / 8.6k | 7.6s |
 
-A live demo transcript, including both refusal paths, is in
-`data/demo/demo_transcript.md`. Unit tests, all green and with no network,
-drive a fake OpenAI client through every repair path.
+The v4 miss is q8 in one run: a partial answer that only restates the
+question's premise, which needs the entailment check in §5 to catch. The
+first held-out run scored 90% because h1 looked for the member ID in the
+answer text and failed correct answers; the scorer now checks the tool's
+arguments. That was an eval fix, not a prompt change, and both runs are saved.
+The live demo (`data/demo/demo_transcript.md`) shows every tool and every
+refusal path; unit tests drive a fake OpenAI client through each repair path.
 
 ## 5. Known limitations
 
-- TF-IDF is lexical, and the index is rebuilt in memory on startup.
+- TF-IDF is lexical; the index is rebuilt in memory on startup.
 - Confidence is a heuristic blend, not a calibrated probability.
-- The gate proves a quote is *real*, not that it *supports* the claim; that
-  needs an entailment or LLM-judge check. The number check catches invented
-  values, not real numbers used in the wrong place.
-- Patient scoping parses the query and the filename. Production would pass a
-  chart ID as request metadata.
-- The tool timeout bounds request latency, but Python can't kill the worker
-  thread.
-- Ten synthetic queries make a regression harness, not a measured
-  hallucination rate.
-- There is no auth or rate limiting.
+- The gate proves a quote is *real*, not that it *supports* the claim (needs
+  an entailment or LLM-judge check); the number check catches invented
+  values, not real ones used in the wrong place.
+- Patient scoping parses the query; production would pass a chart ID.
+- The tool timeout bounds latency, but Python can't kill the worker thread.
+- The identifier guard is a phrase list, a backstop rather than DLP.
+- 17 synthetic queries are a regression harness, not a hallucination rate.
+- No auth or rate limiting.
 
 ## 6. Productionization inside RAAPID
 
 - **Retrieval:** clinical embeddings, pgvector or a managed ANN index, a
-  reranker, and metadata filters (chart, date of service, document type).
+  reranker, metadata filters (chart, date of service, document type).
 - **Scale (thousands of docs/day):** ingestion is embarrassingly parallel
-  (batch embeddings offline). Queries are stateless, so the service scales out
-  horizontally. Prompt-cache the static system prompt, and use the smallest
-  model that passes eval, routing low-confidence cases to a larger one.
-- **Cost and latency:** every response carries measured `usage`. In the
-  v3-era measurement, a query took about 2.1k input and 360 output tokens:
-  ≈$0.0004 on `gpt-6-luna` ($0.10/M in, $0.50/M out), p50 2.9s. Current v4: about 2.5k input and 430
-  output tokens and 1.3 LLM calls per model-backed query (≈$0.0005), p50 3.4s. 50k charts/month is about $26 in tokens (see TASK2 §3). The
-  human review step, not tokens, is the real cost.
-- **Operations:** the eval in CI as a release gate; prompt, model and index
-  versioned together; alerts on status mix, invalid-output rate, confidence
-  and p95 latency; canary deploys with rollback as a config flip.
+  (batch embeddings offline); queries are stateless, so the service scales
+  out horizontally. Prompt-cache the static system prompt; run the smallest
+  model that passes eval and route low-confidence cases to a larger one.
+- **Cost and latency:** every response carries measured `usage`. v4 averages
+  about 2.5k input / 440 output tokens and 1.3 LLM calls per model-backed
+  query: ≈$0.0005 on `gpt-6-luna` ($0.10/M in, $0.50/M out), p50 2.9s. 50k
+  charts/month is about $26 in tokens (TASK2 §3); human review is the real
+  cost.
+- **Operations:** eval in CI as a release gate (held-out set included);
+  prompt, model and index versioned together; alerts on status mix,
+  invalid-output rate, confidence and p95 latency; canary deploys with
+  rollback as a config flip.

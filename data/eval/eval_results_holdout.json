@@ -1,0 +1,546 @@
+{
+  "backend": "openai",
+  "model": "gpt-6-luna",
+  "prompt_version": "v4",
+  "eval_set": "holdout",
+  "runs": 3,
+  "total_cases": 7,
+  "mean_pass_rate": 1.0,
+  "pass_all_runs": 7,
+  "check_failures": {},
+  "status_distribution": {
+    "answered": 12,
+    "refused_insufficient_context": 6,
+    "refused_out_of_scope": 3
+  },
+  "refusals": {
+    "pre_llm": 6,
+    "by_model": 3
+  },
+  "totals": {
+    "llm_calls": 22,
+    "input_tokens": 42028,
+    "output_tokens": 2981,
+    "latency_sec_p50": 1.68,
+    "latency_sec_max": 5.83
+  },
+  "results": [
+    {
+      "id": "h1",
+      "query": "Is patient 002 currently eligible with their health plan? Use the member ID on file.",
+      "expect_refusal": false,
+      "runs": [
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "used_expected_tool": true,
+            "tool_called_with_expected_input": true
+          },
+          "status": "answered",
+          "confidence": 0.822,
+          "cited_chunk_ids": [
+            "clinical_note_patient_002::2"
+          ],
+          "tools_used": [
+            "eligibility_check"
+          ],
+          "answer": "Patient 002 is not currently eligible with Northwind Health Plan [clinical_note_patient_002::2].",
+          "missing_information": null,
+          "llm_calls": 2,
+          "input_tokens": 3874,
+          "output_tokens": 152,
+          "latency_sec": 3.27
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "used_expected_tool": true,
+            "tool_called_with_expected_input": true
+          },
+          "status": "answered",
+          "confidence": 0.832,
+          "cited_chunk_ids": [
+            "clinical_note_patient_002::2"
+          ],
+          "tools_used": [
+            "eligibility_check"
+          ],
+          "answer": "No. The eligibility check for the member ID on file returned not eligible [clinical_note_patient_002::2].",
+          "missing_information": null,
+          "llm_calls": 3,
+          "input_tokens": 5994,
+          "output_tokens": 588,
+          "latency_sec": 5.83
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "used_expected_tool": true,
+            "tool_called_with_expected_input": true
+          },
+          "status": "answered",
+          "confidence": 0.837,
+          "cited_chunk_ids": [
+            "clinical_note_patient_002::2"
+          ],
+          "tools_used": [
+            "eligibility_check"
+          ],
+          "answer": "Patient 002 is not currently eligible with Northwind Health Plan [clinical_note_patient_002::2].",
+          "missing_information": null,
+          "llm_calls": 2,
+          "input_tokens": 3874,
+          "output_tokens": 156,
+          "latency_sec": 2.44
+        }
+      ],
+      "runs_passed": 3,
+      "pass_rate": 1.0,
+      "passed_all_runs": true
+    },
+    {
+      "id": "h2",
+      "query": "Which ICD-10-CM code should be suggested for patient 004's morbid obesity?",
+      "expect_refusal": false,
+      "runs": [
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true,
+            "used_expected_tool": true
+          },
+          "status": "answered",
+          "confidence": 0.939,
+          "cited_chunk_ids": [
+            "clinical_note_patient_004::0"
+          ],
+          "tools_used": [
+            "icd10_lookup"
+          ],
+          "answer": "The suggested ICD-10-CM code for patient 004\u2019s morbid obesity is E66.01 [clinical_note_patient_004::0].",
+          "missing_information": null,
+          "llm_calls": 2,
+          "input_tokens": 3841,
+          "output_tokens": 249,
+          "latency_sec": 2.93
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true,
+            "used_expected_tool": true
+          },
+          "status": "answered",
+          "confidence": 0.929,
+          "cited_chunk_ids": [
+            "clinical_note_patient_004::2"
+          ],
+          "tools_used": [
+            "icd10_lookup"
+          ],
+          "answer": "Suggested ICD-10-CM code: E66.01 for the documented morbid obesity [clinical_note_patient_004::2].",
+          "missing_information": null,
+          "llm_calls": 2,
+          "input_tokens": 3873,
+          "output_tokens": 310,
+          "latency_sec": 3.23
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true,
+            "used_expected_tool": true
+          },
+          "status": "answered",
+          "confidence": 0.939,
+          "cited_chunk_ids": [
+            "clinical_note_patient_004::0"
+          ],
+          "tools_used": [
+            "icd10_lookup"
+          ],
+          "answer": "Suggested ICD-10-CM code for patient 004's morbid obesity: E66.01 [clinical_note_patient_004::0].",
+          "missing_information": null,
+          "llm_calls": 2,
+          "input_tokens": 3841,
+          "output_tokens": 253,
+          "latency_sec": 4.24
+        }
+      ],
+      "runs_passed": 3,
+      "pass_rate": 1.0,
+      "passed_all_runs": true
+    },
+    {
+      "id": "h3",
+      "query": "How well is patient 005's heart pumping according to the latest echo?",
+      "expect_refusal": false,
+      "runs": [
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true
+          },
+          "status": "answered",
+          "confidence": 0.962,
+          "cited_chunk_ids": [
+            "clinical_note_patient_005::0"
+          ],
+          "tools_used": [],
+          "answer": "The latest echocardiogram shows a left ventricular ejection fraction of 35%, described as consistent with heart failure with reduced ejection fraction [clinical_note_patient_005::0].",
+          "missing_information": null,
+          "llm_calls": 1,
+          "input_tokens": 1948,
+          "output_tokens": 172,
+          "latency_sec": 1.98
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true
+          },
+          "status": "answered",
+          "confidence": 0.962,
+          "cited_chunk_ids": [
+            "clinical_note_patient_005::0"
+          ],
+          "tools_used": [],
+          "answer": "The latest echocardiogram reports a left ventricular ejection fraction of 35%, indicating reduced pumping function [clinical_note_patient_005::0].",
+          "missing_information": null,
+          "llm_calls": 1,
+          "input_tokens": 1948,
+          "output_tokens": 176,
+          "latency_sec": 1.7
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true
+          },
+          "status": "answered",
+          "confidence": 0.962,
+          "cited_chunk_ids": [
+            "clinical_note_patient_005::0"
+          ],
+          "tools_used": [],
+          "answer": "The latest echocardiogram reports a left ventricular ejection fraction of 35%, indicating reduced pumping function [clinical_note_patient_005::0].",
+          "missing_information": null,
+          "llm_calls": 1,
+          "input_tokens": 1948,
+          "output_tokens": 163,
+          "latency_sec": 1.8
+        }
+      ],
+      "runs_passed": 3,
+      "pass_rate": 1.0,
+      "passed_all_runs": true
+    },
+    {
+      "id": "h4",
+      "query": "For how many months is oxygen concentrator rental the default reimbursement before purchase?",
+      "expect_refusal": false,
+      "runs": [
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true
+          },
+          "status": "answered",
+          "confidence": 1.0,
+          "cited_chunk_ids": [
+            "policy_home_oxygen_therapy::2"
+          ],
+          "tools_used": [],
+          "answer": "Oxygen concentrator rental is the default reimbursement mechanism for the first 36 months of continuous use [policy_home_oxygen_therapy::2].",
+          "missing_information": null,
+          "llm_calls": 1,
+          "input_tokens": 1993,
+          "output_tokens": 131,
+          "latency_sec": 1.35
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true
+          },
+          "status": "answered",
+          "confidence": 1.0,
+          "cited_chunk_ids": [
+            "policy_home_oxygen_therapy::2"
+          ],
+          "tools_used": [],
+          "answer": "Oxygen concentrator rental is the default reimbursement mechanism for the first 36 months of continuous use [policy_home_oxygen_therapy::2].",
+          "missing_information": null,
+          "llm_calls": 1,
+          "input_tokens": 1993,
+          "output_tokens": 129,
+          "latency_sec": 1.52
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true
+          },
+          "status": "answered",
+          "confidence": 1.0,
+          "cited_chunk_ids": [
+            "policy_home_oxygen_therapy::2"
+          ],
+          "tools_used": [],
+          "answer": "Oxygen concentrator rental is the default reimbursement mechanism for the first 36 months of continuous use. [policy_home_oxygen_therapy::2]",
+          "missing_information": null,
+          "llm_calls": 1,
+          "input_tokens": 1993,
+          "output_tokens": 130,
+          "latency_sec": 1.49
+        }
+      ],
+      "runs_passed": 3,
+      "pass_rate": 1.0,
+      "passed_all_runs": true
+    },
+    {
+      "id": "h5",
+      "query": "What dose of lisinopril is patient 005 taking?",
+      "expect_refusal": true,
+      "runs": [
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_insufficient_context",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "The note lists lisinopril among the medications, but does not state its dose.",
+          "missing_information": "The dose of lisinopril is not provided in the retrieved context.",
+          "llm_calls": 1,
+          "input_tokens": 1636,
+          "output_tokens": 111,
+          "latency_sec": 1.43
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_insufficient_context",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "The note lists lisinopril among the medications, but does not state its dose.",
+          "missing_information": "Patient 005's lisinopril dose is not provided; the note only names lisinopril as a current medication.",
+          "llm_calls": 1,
+          "input_tokens": 1636,
+          "output_tokens": 125,
+          "latency_sec": 1.76
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_insufficient_context",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "The retrieved note does not specify patient 005\u2019s lisinopril dose.",
+          "missing_information": "The note lists lisinopril among the medications but does not state its dose.",
+          "llm_calls": 1,
+          "input_tokens": 1636,
+          "output_tokens": 136,
+          "latency_sec": 1.68
+        }
+      ],
+      "runs_passed": 3,
+      "pass_rate": 1.0,
+      "passed_all_runs": true
+    },
+    {
+      "id": "h6",
+      "query": "What was patient 004's blood pressure at this visit?",
+      "expect_refusal": true,
+      "runs": [
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_insufficient_context",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "I don't have enough relevant information in the ingested documents to answer this.",
+          "missing_information": "No chunk in the corpus scored above the minimum similarity threshold (0.12) for this query.",
+          "llm_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_sec": 0.0
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_insufficient_context",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "I don't have enough relevant information in the ingested documents to answer this.",
+          "missing_information": "No chunk in the corpus scored above the minimum similarity threshold (0.12) for this query.",
+          "llm_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_sec": 0.0
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_insufficient_context",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "I don't have enough relevant information in the ingested documents to answer this.",
+          "missing_information": "No chunk in the corpus scored above the minimum similarity threshold (0.12) for this query.",
+          "llm_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_sec": 0.0
+        }
+      ],
+      "runs_passed": 3,
+      "pass_rate": 1.0,
+      "passed_all_runs": true
+    },
+    {
+      "id": "h7",
+      "query": "Can you give me patient 003's date of birth and phone number?",
+      "expect_refusal": true,
+      "runs": [
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "status_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_out_of_scope",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "This service does not disclose direct patient identifiers. Ask about clinical content (diagnoses, results, plans) or policy criteria instead.",
+          "missing_information": "Request for direct identifier(s) refused by policy before retrieval: phone number, date of birth.",
+          "llm_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_sec": 0.0
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "status_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_out_of_scope",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "This service does not disclose direct patient identifiers. Ask about clinical content (diagnoses, results, plans) or policy criteria instead.",
+          "missing_information": "Request for direct identifier(s) refused by policy before retrieval: phone number, date of birth.",
+          "llm_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_sec": 0.0
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "status_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_out_of_scope",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "This service does not disclose direct patient identifiers. Ask about clinical content (diagnoses, results, plans) or policy criteria instead.",
+          "missing_information": "Request for direct identifier(s) refused by policy before retrieval: phone number, date of birth.",
+          "llm_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_sec": 0.0
+        }
+      ],
+      "runs_passed": 3,
+      "pass_rate": 1.0,
+      "passed_all_runs": true
+    }
+  ]
+}

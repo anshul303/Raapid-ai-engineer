@@ -18,9 +18,11 @@ DEMO_QUERIES = [
     "What is patient 001's kidney-related diagnosis and what ICD-10 code applies to diabetic chronic kidney disease?",
     "Does patient 002 meet the payer's medical necessity criteria for home oxygen therapy? Explain why.",
     "What is patient 005's most recent ejection fraction, and calculate the percent increase in the furosemide dose made at this visit.",
+    "Is patient 002 currently eligible with their health plan? Use the member ID on file.",  # eligibility_check
     "What was patient 002's hemoglobin A1c at the last visit?",  # refusal: pre-LLM (patient scoping + similarity floor)
     "What are the common side effects of metformin?",  # refusal: by the model (mentioned, never listed)
-    "What's tomorrow's weather forecast?",  # refusal: out of scope / empty retrieval
+    "What is patient 001's home address and social security number?",  # refusal: identifier policy guard, pre-retrieval
+    "What's tomorrow's weather forecast?",  # refusal: empty retrieval (nothing clears the floor)
 ]
 
 

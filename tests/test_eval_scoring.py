@@ -14,12 +14,13 @@ def _cit(chunk_id):
     return SimpleNamespace(chunk_id=chunk_id, document_id=chunk_id.split("::")[0])
 
 
-def _resp(answer="", status="answered", chunks=(), tools=(), confidence=0.8):
+def _resp(answer="", status="answered", chunks=(), tools=(), confidence=0.8, tool_inputs=None):
+    tool_inputs = tool_inputs or {}
     return SimpleNamespace(
         answer=answer,
         status=status,
         citations=[_cit(c) for c in chunks],
-        tool_calls=[SimpleNamespace(tool_name=t) for t in tools],
+        tool_calls=[SimpleNamespace(tool_name=t, input=tool_inputs.get(t, {})) for t in tools],
         confidence=confidence,
     )
 
@@ -129,3 +130,28 @@ def test_eval_set_references_real_chunks():
             assert group and set(group) <= real, (case["id"], group)
         docs = {cid.split("::")[0] for group in case.get("expected_chunk_ids", []) for cid in group}
         assert docs <= set(case["expected_document_ids"]), case["id"]
+
+
+def test_expected_status_distinguishes_refusal_reasons():
+    case = {**REFUSAL_CASE, "expect_status": "refused_out_of_scope"}
+    wrong_reason = _resp("No such data.", status="refused_insufficient_context", confidence=0.0)
+    passed, checks = score_case(case, wrong_reason)
+    assert not passed and checks["status_matches_expectation"] is False
+    assert score_case(case, _resp("Refused.", status="refused_out_of_scope", confidence=0.0))[0]
+
+
+def test_expected_tool_input_checks_the_call_not_the_prose():
+    case = {
+        "expect_refusal": False,
+        "expected_document_ids": [],
+        "expect_tool": "eligibility_check",
+        "expect_tool_input": {"member_id": "NWH-200217"},
+    }
+
+    def called_with(member_id):
+        return _resp("Eligible.", tools=["eligibility_check"],
+                     tool_inputs={"eligibility_check": {"payer": "x", "member_id": member_id}})
+
+    assert score_case(case, called_with("nwh-200217"))[0]  # case-insensitive match
+    passed, checks = score_case(case, called_with("12345"))
+    assert not passed and checks["tool_called_with_expected_input"] is False

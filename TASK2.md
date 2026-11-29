@@ -37,7 +37,8 @@ guarantees *well-formed*, not *true*. The gate accepted the ICD-10 code `N18.9`
 The prompt said "don't recall codes", but no code enforced it. Now quotes must
 be at least 3 words, and every code and number must trace to a chunk, the
 query, or a tool output. **Lesson:** every instruction that matters for
-safety needs a deterministic check.
+safety needs a deterministic check. The same audit moved identifier requests
+(SSN, address, DOB) from a model refusal to a code guard before retrieval.
 
 ## 2. RAG vs. long-context vs. fine-tuning for HCC coding
 
@@ -126,7 +127,9 @@ Control: the eval runs in CI, with alerts on shifts in the status mix.
   why confidence means "support for the returned answer", with 0.0 on
   refusals.
 - **Regression harness:** `run_eval.py` is the toy version: expected values,
-  chunk-level citations, and pass^k over `--runs`.
+  chunk-level citations, tool arguments, and pass^k over `--runs`. A
+  held-out set no prompt was tuned on keeps it honest. Its first run failed
+  on a bad eval spec, not a bad answer: the judge needs auditing too.
 
 ## 6. Deployment call
 

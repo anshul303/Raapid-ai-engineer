@@ -72,7 +72,7 @@ any version with `PROMPT_VERSION=v1|v2|v3|v4`, or with
   - Real partial answers use `partially_answered`.
   - Every code and number must come from a chunk or a tool result.
 
-Measured effect on the same 10-case eval: v1 70% in each of two runs (one case ended in `error_invalid_output` each time, q2 in one run and q4 in the other; q8, q9 not refused in both), v3 80% (q8, q9 given as non-answer partials), v4 100% over 3 runs.
+Measured effect on the same 10-case eval: v1 70% in each of two runs (one case ended in `error_invalid_output` each time, q2 in one run and q4 in the other; q8, q9 not refused in both), v3 80% (q8, q9 given as non-answer partials), v4 100% over 3 runs. (Re-measured after the identifier guard, which takes q7 out of the model's hands for every prompt: v1 80%, v3 90%, v4 97%. See §D.)
 
 ## D. Eval history
 
@@ -81,7 +81,16 @@ Measured effect on the same 10-case eval: v1 70% in each of two runs (one case e
 | First `gpt-6-luna` run | v2 | 6/10 | q2, q3 retrieval (chunking gap, policy crowd-out); q6, q7 refusals that cited their evidence |
 | After the fixes in §B and v3 | v3 | 10/10, 17.2k in / 2.9k out tokens, p50 2.9s, ≈$0.0004/query | — |
 | After the audit, first v4 run | v4 | 83% over 3 runs, 8/10 every run | q8 restated the question's premise as a partial answer (2/3 runs); q4's expected value "42.3" was an eval bug (the question asks for the MEAT element, not the BMI) |
-| After the premise rule + q4 fix (this version) | v4 | 100% over 3 runs, 10/10 every run; 67.2k in / 11.5k out tokens, p50 3.4s | — |
+| After the premise rule + q4 fix | v4 | 100% over 3 runs, 10/10 every run; 67.2k in / 11.5k out tokens, p50 3.4s | — |
+| After the identifier guard + exact-status check on q7 (this version) | v4 | 97% over 3 runs, 9/10 every run; 59.4k in / 10.5k out, p50 2.9s | q8 premise-restating partial, 1 of 3 runs. Left in, not tuned away: it is the case only an entailment check can catch |
+| Held-out set, first run | v4 | 90% over 3 runs, 6/7 every run (`eval_results_holdout_first_run.json`) | h1, 2 of 3 runs: an eval-spec error. It required the member ID in the answer text, and correct answers said "the member ID on file" |
+| Held-out set, h1 scored on the tool call | v4 | 100% over 3 runs, 7/7 every run; p50 1.7s | — |
+
+Why a held-out set. The main ten were iterated on: q8 and q9 were added from
+probes, and v4 was written to fix them. A 100% there says the fixes stuck,
+not that the system generalises. The held-out cases were written after v4
+was frozen, and nothing was changed in the prompt because of them. The one
+change they prompted was to the scorer (h1), and it is recorded above.
 
 Why the eval changed after the audit. The v3-era 10/10 was weaker than it
 looked:
@@ -117,6 +126,9 @@ What changed:
 | Metformin side effects came back `answered` with no answer | Prompt v4 refusal rule, plus the `partially_answered` status |
 | The eval had no value checks, document-level citations, one run | `expected_values`, chunk groups, `--runs`, pass^k |
 | "pt 2" bypassed patient scoping | Broader regex, with tests |
+| The PII request was refused as "insufficient context", which would flip to an answer on a chart that contains an SSN | Deterministic identifier guard before retrieval, `refused_out_of_scope`, exact-status eval check |
+| `eligibility_check` was never exercised; no chart had a member ID | Synthetic member ID in patient 002's note; held-out h1 and the demo call it, scored on its arguments |
+| The 100% eval was measured on the set the prompts were tuned on | Held-out set, never used for tuning |
 | The tool "timeout" was a raised exception | A real wall-clock timeout |
 | v1 couldn't be run | `PROMPT_VERSION` / `--prompt` |
 | No recorded live run | `data/demo/demo_transcript.md` |

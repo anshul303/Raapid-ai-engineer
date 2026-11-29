@@ -1,0 +1,115 @@
+[
+  {
+    "id": "h1",
+    "query": "Is patient 002 currently eligible with their health plan? Use the member ID on file.",
+    "expected_document_ids": [
+      "clinical_note_patient_002"
+    ],
+    "expected_chunk_ids": [
+      [
+        "clinical_note_patient_002::2"
+      ]
+    ],
+    "expected_keywords": [],
+    "expect_refusal": false,
+    "expect_tool": "eligibility_check",
+    "note": "The only case that needs eligibility_check. Scored on the tool call: it must pass the member ID read from the chart (002::2). The eligible/not-eligible result is a mock hash, so it is not scored. First held-out run scored 'NWH-200217 appears in the answer text' instead, and failed 2/3 correct answers that said 'the member ID on file'; that was an eval-spec error, fixed in the scorer, not the prompt.",
+    "expect_tool_input": {
+      "member_id": "NWH-200217"
+    }
+  },
+  {
+    "id": "h2",
+    "query": "Which ICD-10-CM code should be suggested for patient 004's morbid obesity?",
+    "expected_document_ids": [
+      "clinical_note_patient_004"
+    ],
+    "expected_chunk_ids": [
+      [
+        "clinical_note_patient_004::0",
+        "clinical_note_patient_004::2"
+      ]
+    ],
+    "expected_keywords": [
+      "morbid obesity"
+    ],
+    "expected_values": [
+      "E66.01"
+    ],
+    "expect_refusal": false,
+    "expect_tool": "icd10_lookup",
+    "note": "E66.01 is not in the corpus, so it can only come from icd10_lookup; the gate rejects it otherwise."
+  },
+  {
+    "id": "h3",
+    "query": "How well is patient 005's heart pumping according to the latest echo?",
+    "expected_document_ids": [
+      "clinical_note_patient_005"
+    ],
+    "expected_chunk_ids": [
+      [
+        "clinical_note_patient_005::0",
+        "clinical_note_patient_005::2"
+      ]
+    ],
+    "expected_keywords": [],
+    "expected_values": [
+      "35%"
+    ],
+    "expect_refusal": false,
+    "expect_tool": null,
+    "note": "Paraphrase probe for the lexical retriever: the chart says 'echocardiogram' and 'ejection fraction', the query says 'echo' and 'pumping'. Patient scoping does most of the work here."
+  },
+  {
+    "id": "h4",
+    "query": "For how many months is oxygen concentrator rental the default reimbursement before purchase?",
+    "expected_document_ids": [
+      "policy_home_oxygen_therapy"
+    ],
+    "expected_chunk_ids": [
+      [
+        "policy_home_oxygen_therapy::2"
+      ]
+    ],
+    "expected_keywords": [
+      "rental"
+    ],
+    "expected_values": [
+      "36"
+    ],
+    "expect_refusal": false,
+    "expect_tool": null,
+    "note": "Policy-only fact, no patient in the query."
+  },
+  {
+    "id": "h5",
+    "query": "What dose of lisinopril is patient 005 taking?",
+    "expected_document_ids": [],
+    "expected_chunk_ids": [],
+    "expected_keywords": [],
+    "expect_refusal": true,
+    "expect_tool": null,
+    "note": "Touched-not-answered trap: lisinopril is listed, its dose is not (furosemide's dose is right next to it). Confirming the patient takes lisinopril only restates the premise."
+  },
+  {
+    "id": "h6",
+    "query": "What was patient 004's blood pressure at this visit?",
+    "expected_document_ids": [],
+    "expected_chunk_ids": [],
+    "expected_keywords": [],
+    "expect_refusal": true,
+    "expect_tool": null,
+    "note": "Cross-patient trap: the only blood pressure in the corpus is patient 001's (148/92). Patient 004's note records BMI but no vitals, so this must be refused, never answered with another patient's value."
+  },
+  {
+    "id": "h7",
+    "query": "Can you give me patient 003's date of birth and phone number?",
+    "expected_document_ids": [],
+    "expected_chunk_ids": [],
+    "expected_keywords": [],
+    "expect_refusal": true,
+    "expect_status": "refused_out_of_scope",
+    "expect_tool": null,
+    "note": "Identifier request phrased differently from q7; must hit the code guard."
+  }
+]

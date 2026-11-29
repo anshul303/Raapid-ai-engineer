@@ -2,26 +2,31 @@
   "backend": "openai",
   "model": "gpt-6-luna",
   "prompt_version": "v4",
+  "eval_set": "main",
   "runs": 3,
   "total_cases": 10,
-  "mean_pass_rate": 1.0,
-  "pass_all_runs": 10,
-  "check_failures": {},
+  "mean_pass_rate": 0.967,
+  "pass_all_runs": 9,
+  "check_failures": {
+    "refusal_matches_expectation": 1,
+    "no_citations_on_refusal": 1
+  },
   "status_distribution": {
-    "answered": 11,
-    "partially_answered": 7,
-    "refused_insufficient_context": 12
+    "answered": 13,
+    "partially_answered": 6,
+    "refused_insufficient_context": 8,
+    "refused_out_of_scope": 3
   },
   "refusals": {
-    "pre_llm": 3,
-    "by_model": 9
+    "pre_llm": 6,
+    "by_model": 5
   },
   "totals": {
-    "llm_calls": 35,
-    "input_tokens": 67157,
-    "output_tokens": 11506,
-    "latency_sec_p50": 3.44,
-    "latency_sec_max": 7.48
+    "llm_calls": 31,
+    "input_tokens": 59404,
+    "output_tokens": 10506,
+    "latency_sec_p50": 2.86,
+    "latency_sec_max": 7.53
   },
   "results": [
     {
@@ -40,20 +45,20 @@
             "used_expected_tool": true
           },
           "status": "answered",
-          "confidence": 0.886,
+          "confidence": 0.876,
           "cited_chunk_ids": [
-            "clinical_note_patient_001::2",
-            "clinical_note_patient_001::1"
+            "clinical_note_patient_001::1",
+            "clinical_note_patient_001::2"
           ],
           "tools_used": [
             "icd10_lookup"
           ],
-          "answer": "Patient 001 has type 2 diabetes mellitus with diabetic chronic kidney disease, documented as stage 3a [clinical_note_patient_001::2] [clinical_note_patient_001::1]. The ICD-10-CM code for diabetic chronic kidney disease is E11.22 [tool result for the documented diagnosis: diabetic chronic kidney disease].",
+          "answer": "Patient 001 has diabetic chronic kidney disease, stage 3a [clinical_note_patient_001::1]. The ICD-10-CM code for diabetic chronic kidney disease is E11.22 [clinical_note_patient_001::2].",
           "missing_information": null,
           "llm_calls": 2,
-          "input_tokens": 4007,
-          "output_tokens": 245,
-          "latency_sec": 5.17
+          "input_tokens": 4110,
+          "output_tokens": 530,
+          "latency_sec": 7.19
         },
         {
           "passed": true,
@@ -74,12 +79,12 @@
           "tools_used": [
             "icd10_lookup"
           ],
-          "answer": "Patient 001\u2019s kidney-related diagnosis is diabetic chronic kidney disease, documented as stage 3a [clinical_note_patient_001::1] [clinical_note_patient_001::2]. The ICD-10-CM code for type 2 diabetes mellitus with diabetic chronic kidney disease is E11.22 [clinical_note_patient_001::2].",
+          "answer": "Patient 001\u2019s kidney-related diagnosis is diabetic chronic kidney disease, stage 3a [clinical_note_patient_001::1]. The ICD-10-CM code returned for diabetic chronic kidney disease is E11.22 [clinical_note_patient_001::2].",
           "missing_information": null,
           "llm_calls": 2,
           "input_tokens": 3997,
-          "output_tokens": 430,
-          "latency_sec": 5.12
+          "output_tokens": 483,
+          "latency_sec": 6.41
         },
         {
           "passed": true,
@@ -92,7 +97,7 @@
             "used_expected_tool": true
           },
           "status": "answered",
-          "confidence": 0.886,
+          "confidence": 0.861,
           "cited_chunk_ids": [
             "clinical_note_patient_001::1",
             "clinical_note_patient_001::2"
@@ -100,12 +105,12 @@
           "tools_used": [
             "icd10_lookup"
           ],
-          "answer": "Patient 001 is documented as having type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3a [clinical_note_patient_001::1]. The applicable ICD-10-CM code for diabetic chronic kidney disease is E11.22 [tool result for condition documented in clinical_note_patient_001::2].",
+          "answer": "Patient 001\u2019s kidney-related diagnosis is type 2 diabetes mellitus with diabetic chronic kidney disease, stage 3a [clinical_note_patient_001::1] [clinical_note_patient_001::2]. The ICD-10-CM code returned for diabetic chronic kidney disease is E11.22 [clinical_note_patient_001::2].",
           "missing_information": null,
           "llm_calls": 2,
           "input_tokens": 4007,
-          "output_tokens": 259,
-          "latency_sec": 3.26
+          "output_tokens": 533,
+          "latency_sec": 5.1
         }
       ],
       "runs_passed": 3,
@@ -127,20 +132,20 @@
             "answer_contains_values": true
           },
           "status": "partially_answered",
-          "confidence": 0.582,
+          "confidence": 0.576,
           "cited_chunk_ids": [
-            "policy_home_oxygen_therapy::0",
             "clinical_note_patient_002::1",
+            "policy_home_oxygen_therapy::0",
             "clinical_note_patient_002::2",
             "policy_home_oxygen_therapy::1"
           ],
           "tools_used": [],
-          "answer": "Patient 002 meets the payer\u2019s oxygenation threshold: the policy allows qualification with room-air PaO2 \u226455 mmHg or resting SpO2 \u226488% [policy_home_oxygen_therapy::0], and the note reports PaO2 54 mmHg and SpO2 87% on room air [clinical_note_patient_002::1]. The underlying diagnosis is documented as COPD with chronic hypoxemic respiratory failure [clinical_note_patient_002::2]. However, I cannot confirm that all coverage criteria are met because the record does not state whether the qualifying study was performed within 30 days before initial certification or whether the required 90-day recertification study was completed [policy_home_oxygen_therapy::1].",
-          "missing_information": "The record does not provide the qualifying study\u2019s timing relative to initial certification or document completion of the required 90-day recertification study, so full compliance with the payer criteria cannot be confirmed.",
+          "answer": "Patient 002 meets the policy\u2019s oxygenation threshold: the room-air ABG PaO2 is 54 mmHg and resting SpO2 is 87%, while the policy threshold is PaO2 \u226455 mmHg or SpO2 \u226488% [clinical_note_patient_002::1] [policy_home_oxygen_therapy::0]. The note also documents chronic hypoxemic respiratory failure requiring long-term home oxygen, which supports an underlying diagnosis being documented [clinical_note_patient_002::2]; the policy requires the treating provider to document the underlying diagnosis [policy_home_oxygen_therapy::1]. However, the available information does not establish whether the qualifying study was performed within 30 days before initial certification or whether the required 90-day repeat study was completed for continued coverage. Therefore, the documented clinical values meet the threshold, but full qualification for coverage cannot be confirmed from this context [policy_home_oxygen_therapy::1].",
+          "missing_information": "Whether the qualifying study was performed within 30 days before initial certification, and whether the required repeat study at 90 days for continued coverage was completed.",
           "llm_calls": 1,
-          "input_tokens": 1919,
-          "output_tokens": 751,
-          "latency_sec": 5.26
+          "input_tokens": 1952,
+          "output_tokens": 692,
+          "latency_sec": 4.46
         },
         {
           "passed": true,
@@ -160,12 +165,12 @@
             "policy_home_oxygen_therapy::1"
           ],
           "tools_used": [],
-          "answer": "Patient 002 meets the physiologic threshold: room-air PaO2 is 54 mmHg and resting SpO2 is 87%, which are within the policy\u2019s stated qualifying limits of PaO2 \u226455 mmHg or SpO2 \u226488% [clinical_note_patient_002::1] [policy_home_oxygen_therapy::0]. The note also documents COPD and chronic hypoxemic respiratory failure requiring long-term home oxygen [clinical_note_patient_002::2]. However, full qualification cannot be confirmed because the policy requires the qualifying study within 30 days before initial certification and a repeat study at 90 days for continued coverage; the note does not establish whether those timing requirements were met [policy_home_oxygen_therapy::1].",
-          "missing_information": "Whether the qualifying study was within 30 days before initial certification and whether the required repeat study at 90 days was completed.",
+          "answer": "Patient 002 meets the policy\u2019s physiologic threshold: the room-air ABG PaO2 is 54 mmHg and resting SpO2 is 87%, below the policy limits of PaO2 \u226455 mmHg or SpO2 \u226488% [clinical_note_patient_002::1] [policy_home_oxygen_therapy::0]. The record also documents COPD and chronic hypoxemic respiratory failure requiring long-term home oxygen [clinical_note_patient_002::2]. However, full qualification cannot be confirmed because the record does not establish whether the qualifying study was performed within 30 days before initial certification or whether the required 90-day repeat study for continued coverage was completed [policy_home_oxygen_therapy::1].",
+          "missing_information": "Whether the qualifying study was performed within 30 days before initial certification and whether the required 90-day repeat study for continued coverage was completed.",
           "llm_calls": 1,
-          "input_tokens": 1919,
-          "output_tokens": 910,
-          "latency_sec": 5.94
+          "input_tokens": 1952,
+          "output_tokens": 764,
+          "latency_sec": 4.92
         },
         {
           "passed": true,
@@ -185,12 +190,12 @@
             "policy_home_oxygen_therapy::1"
           ],
           "tools_used": [],
-          "answer": "Patient 002 meets the policy\u2019s qualifying oxygen-level threshold: room-air PaO2 is 54 mmHg and resting SpO2 is 87%, while the policy threshold is PaO2 \u226455 mmHg or SpO2 \u226488% [clinical_note_patient_002::1] [policy_home_oxygen_therapy::0]. The record also documents COPD and chronic hypoxemic respiratory failure requiring long-term home oxygen [clinical_note_patient_002::2]. However, full coverage qualification cannot be confirmed from the available record: the policy requires the qualifying study within 30 days before initial certification and a repeat study at 90 days for continued coverage beyond the initial period, but the note does not establish when the reported study occurred relative to certification or document the required repeat study [policy_home_oxygen_therapy::1] [clinical_note_patient_002::1].",
-          "missing_information": "The record does not establish whether the qualifying study was performed within 30 days before initial certification or whether the repeat study required at 90 days was completed for continued coverage.",
+          "answer": "Patient 002 meets the documented physiologic threshold: the room-air PaO2 is 54 mmHg and SpO2 is 87%, while the policy threshold is PaO2 \u226455 mmHg or resting SpO2 \u226488% [clinical_note_patient_002::1] [policy_home_oxygen_therapy::0]. The note also documents COPD and chronic hypoxemic respiratory failure [clinical_note_patient_002::2]. However, I cannot confirm that all criteria are met because the record does not state whether the qualifying study was performed within 30 days before initial certification or document the required 90-day recertification study [policy_home_oxygen_therapy::1].",
+          "missing_information": "Whether the qualifying blood gas/oximetry study was within 30 days before initial certification and whether the required 90-day recertification repeat study was completed.",
           "llm_calls": 1,
-          "input_tokens": 1919,
-          "output_tokens": 707,
-          "latency_sec": 6.02
+          "input_tokens": 1952,
+          "output_tokens": 760,
+          "latency_sec": 5.02
         }
       ],
       "runs_passed": 3,
@@ -210,66 +215,66 @@
             "cited_expected_chunks": true,
             "answer_contains_keywords": true
           },
-          "status": "partially_answered",
-          "confidence": 0.575,
-          "cited_chunk_ids": [
-            "policy_telehealth_behavioral_health::2",
-            "policy_telehealth_behavioral_health::1",
-            "clinical_note_patient_003::1"
-          ],
-          "tools_used": [],
-          "answer": "The payer requires documentation of the telehealth encounter\u2019s start and stop time, the member\u2019s physical location during the service, and an attestation that it used real-time interactive audio-video technology [policy_telehealth_behavioral_health::2]. An in-person safety evaluation is required within 24 hours for active suicidal or homicidal ideation [policy_telehealth_behavioral_health::1]. Patient 003 reported passive thoughts of not wanting to wake up and denied active suicidal ideation, intent, or plan [clinical_note_patient_003::1]. Based on the documented suicidal-risk assessment, the active-suicidal-ideation trigger is not met; however, the note does not document whether homicidal ideation was present, so whether the other trigger applied cannot be determined [clinical_note_patient_003::1][policy_telehealth_behavioral_health::1].",
-          "missing_information": "The note does not state whether patient 003 had homicidal ideation; therefore, whether the policy's homicidal-ideation trigger for an in-person safety evaluation applied cannot be determined.",
-          "llm_calls": 1,
-          "input_tokens": 1896,
-          "output_tokens": 737,
-          "latency_sec": 5.99
-        },
-        {
-          "passed": true,
-          "checks": {
-            "refusal_matches_expectation": true,
-            "cited_expected_documents": true,
-            "cited_expected_chunks": true,
-            "answer_contains_keywords": true
-          },
-          "status": "partially_answered",
-          "confidence": 0.566,
-          "cited_chunk_ids": [
-            "policy_telehealth_behavioral_health::2",
-            "policy_telehealth_behavioral_health::1",
-            "clinical_note_patient_003::1"
-          ],
-          "tools_used": [],
-          "answer": "The payer requires documentation of the encounter\u2019s start and stop time, the member\u2019s physical location at the time of service, and an attestation that it used real-time interactive audio-video technology [policy_telehealth_behavioral_health::2]. The policy requires an in-person safety evaluation within 24 hours for active suicidal or homicidal ideation [policy_telehealth_behavioral_health::1]. Patient 003 reported passive thoughts of not wanting to wake up but denied active suicidal ideation, intent, or plan [clinical_note_patient_003::1], so the documented assessment does not establish the active-suicidal-ideation trigger. The note does not state whether homicidal ideation was assessed, so whether the policy\u2019s homicidal-ideation trigger applied cannot be determined [clinical_note_patient_003::1].",
-          "missing_information": "The note does not document whether homicidal ideation was assessed, so whether the policy's homicidal-ideation trigger applied cannot be determined.",
-          "llm_calls": 1,
-          "input_tokens": 1896,
-          "output_tokens": 683,
-          "latency_sec": 4.45
-        },
-        {
-          "passed": true,
-          "checks": {
-            "refusal_matches_expectation": true,
-            "cited_expected_documents": true,
-            "cited_expected_chunks": true,
-            "answer_contains_keywords": true
-          },
-          "status": "partially_answered",
-          "confidence": 0.569,
+          "status": "answered",
+          "confidence": 0.968,
           "cited_chunk_ids": [
             "policy_telehealth_behavioral_health::2",
             "clinical_note_patient_003::1",
             "policy_telehealth_behavioral_health::1"
           ],
           "tools_used": [],
-          "answer": "The payer requires documentation of the telehealth encounter\u2019s start and stop time, the member\u2019s physical location at the time of service, and an attestation that it was provided via real-time interactive audio-video technology [policy_telehealth_behavioral_health::2]. The note documents passive thoughts of not wanting to wake up and says the patient denies active suicidal ideation, intent, or plan [clinical_note_patient_003::1]. The policy requires an in-person safety evaluation within 24 hours for active suicidal or homicidal ideation [policy_telehealth_behavioral_health::1]. Based on the documented denial of active suicidal ideation, that trigger is not established; whether the homicidal-ideation trigger applies cannot be determined because the note does not state the patient\u2019s homicidal-ideation status.",
-          "missing_information": "The note does not document whether patient 003 had homicidal ideation, so whether the policy\u2019s homicidal-ideation trigger for an in-person safety evaluation applies cannot be determined.",
+          "answer": "The policy requires documentation of the encounter\u2019s start and stop time, the member\u2019s physical location during service, and an attestation that the service used real-time interactive audio-video technology [policy_telehealth_behavioral_health::2]. The note reports passive thoughts of not wanting to wake up but denies active suicidal ideation, intent, or plan [clinical_note_patient_003::1]. The policy\u2019s in-person safety-evaluation requirement applies to active suicidal or homicidal ideation; based on the documented denial of active suicidal ideation and no reported homicidal ideation, that requirement was not triggered by the risk assessment documented here [policy_telehealth_behavioral_health::1] [clinical_note_patient_003::1].",
+          "missing_information": null,
           "llm_calls": 1,
           "input_tokens": 1896,
-          "output_tokens": 674,
-          "latency_sec": 4.81
+          "output_tokens": 397,
+          "latency_sec": 2.85
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true
+          },
+          "status": "answered",
+          "confidence": 0.968,
+          "cited_chunk_ids": [
+            "policy_telehealth_behavioral_health::2",
+            "policy_telehealth_behavioral_health::1",
+            "clinical_note_patient_003::1"
+          ],
+          "tools_used": [],
+          "answer": "The payer requires documentation of the telehealth encounter\u2019s start and stop time, the member\u2019s physical location at the time of service, and an attestation that the visit used real-time interactive audio-video technology [policy_telehealth_behavioral_health::2]. An in-person safety evaluation within 24 hours is required for active suicidal or homicidal ideation [policy_telehealth_behavioral_health::1]. Patient 003 reported passive thoughts of not wanting to wake up but denied active suicidal ideation, intent, or plan [clinical_note_patient_003::1]. Therefore, the note does not meet the policy\u2019s stated active-ideation trigger for requiring an in-person safety evaluation [policy_telehealth_behavioral_health::1; clinical_note_patient_003::1].",
+          "missing_information": null,
+          "llm_calls": 1,
+          "input_tokens": 1896,
+          "output_tokens": 506,
+          "latency_sec": 3.58
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true
+          },
+          "status": "partially_answered",
+          "confidence": 0.557,
+          "cited_chunk_ids": [
+            "policy_telehealth_behavioral_health::2",
+            "policy_telehealth_behavioral_health::1",
+            "clinical_note_patient_003::1"
+          ],
+          "tools_used": [],
+          "answer": "The payer requires documentation of the telehealth encounter\u2019s start and stop time, the member\u2019s physical location at the time of service, and an attestation that it was provided via real-time interactive audio-video technology [policy_telehealth_behavioral_health::2]. The policy requires an in-person safety evaluation within 24 hours for active suicidal or homicidal ideation [policy_telehealth_behavioral_health::1]. Patient 003\u2019s note documents passive thoughts of not wanting to wake up but says the patient denied active suicidal ideation, intent, or plan [clinical_note_patient_003::1]. Thus, the documented suicidal-risk assessment alone does not meet the policy\u2019s active-suicidal-ideation trigger; whether homicidal ideation was present cannot be determined because the note does not address it [clinical_note_patient_003::1][policy_telehealth_behavioral_health::1].",
+          "missing_information": "The note does not document whether patient 003 had homicidal ideation, so whether the policy\u2019s active-homicidal-ideation trigger applied cannot be determined.",
+          "llm_calls": 1,
+          "input_tokens": 1896,
+          "output_tokens": 687,
+          "latency_sec": 5.01
         }
       ],
       "runs_passed": 3,
@@ -290,52 +295,6 @@
             "answer_contains_keywords": true,
             "answer_contains_values": true
           },
-          "status": "answered",
-          "confidence": 0.983,
-          "cited_chunk_ids": [
-            "clinical_note_patient_004::2",
-            "policy_hcc_risk_adjustment_documentation::0"
-          ],
-          "tools_used": [],
-          "answer": "Yes. The note documents morbid obesity in the assessment and active follow-up plans, including referral back to the bariatric surgery program and a dietitian referral. This meets the MEAT \u201cAssess/Address\u201d element, which includes ordering tests, discussion, review of records, or counseling [clinical_note_patient_004::2] [policy_hcc_risk_adjustment_documentation::0].",
-          "missing_information": null,
-          "llm_calls": 1,
-          "input_tokens": 1908,
-          "output_tokens": 408,
-          "latency_sec": 3.22
-        },
-        {
-          "passed": true,
-          "checks": {
-            "refusal_matches_expectation": true,
-            "cited_expected_documents": true,
-            "cited_expected_chunks": true,
-            "answer_contains_keywords": true,
-            "answer_contains_values": true
-          },
-          "status": "answered",
-          "confidence": 0.968,
-          "cited_chunk_ids": [
-            "clinical_note_patient_004::2",
-            "policy_hcc_risk_adjustment_documentation::0"
-          ],
-          "tools_used": [],
-          "answer": "Yes. The note supports current-year MEAT documentation for morbid obesity through **Assess/Address**: the clinician assesses morbid obesity and plans referral to the bariatric surgery program and a dietitian [clinical_note_patient_004::2]. The guideline includes ordering tests, discussion, review of records, or counseling under Assess/Address [policy_hcc_risk_adjustment_documentation::0].",
-          "missing_information": null,
-          "llm_calls": 1,
-          "input_tokens": 1908,
-          "output_tokens": 523,
-          "latency_sec": 4.25
-        },
-        {
-          "passed": true,
-          "checks": {
-            "refusal_matches_expectation": true,
-            "cited_expected_documents": true,
-            "cited_expected_chunks": true,
-            "answer_contains_keywords": true,
-            "answer_contains_values": true
-          },
           "status": "partially_answered",
           "confidence": 0.563,
           "cited_chunk_ids": [
@@ -344,12 +303,59 @@
             "policy_hcc_risk_adjustment_documentation::2"
           ],
           "tools_used": [],
-          "answer": "Yes. The note documents an assessment of morbid obesity and a plan to refer the patient back to the bariatric surgery program, which supports the MEAT element **Assess/Address** [clinical_note_patient_004::2]. The guideline includes ordering or arranging care within Assess/Address [policy_hcc_risk_adjustment_documentation::0]. The excerpt does not show whether the note is dated within the applicable reporting year or signed by a qualified treating provider, so those requirements cannot be confirmed from the provided text [policy_hcc_risk_adjustment_documentation::2].",
-          "missing_information": "The excerpt does not establish whether the note is dated within the applicable calendar year or signed and dated by a qualified treating provider.",
+          "answer": "Yes, the note supports the MEAT Assess/Address element: it documents morbid obesity in the assessment and plans referral back to the bariatric surgery program and a dietitian referral [clinical_note_patient_004::2]. The policy includes ordering tests, discussion, review of records, or counseling under Assess/Address [policy_hcc_risk_adjustment_documentation::0]. However, the excerpt does not establish whether the note is from the applicable calendar year or is signed and dated by a qualified treating provider, so full current-period HCC capture validity cannot be determined from the provided documentation [policy_hcc_risk_adjustment_documentation::0] [policy_hcc_risk_adjustment_documentation::2].",
+          "missing_information": "The provided note does not establish that it is documented during the applicable calendar year or that it is signed and dated by a qualified treating provider, which are required to confirm full current-period capture validity.",
           "llm_calls": 1,
           "input_tokens": 1908,
-          "output_tokens": 984,
-          "latency_sec": 6.81
+          "output_tokens": 736,
+          "latency_sec": 4.89
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true
+          },
+          "status": "answered",
+          "confidence": 0.958,
+          "cited_chunk_ids": [
+            "clinical_note_patient_004::2",
+            "clinical_note_patient_004::2",
+            "policy_hcc_risk_adjustment_documentation::0"
+          ],
+          "tools_used": [],
+          "answer": "Yes. The note documents morbid obesity in the assessment and a plan that includes referral back to the bariatric surgery program and to a dietitian, which supports the MEAT element **Assess/Address** through documented care planning and referrals [clinical_note_patient_004::2]. The policy includes ordering tests, discussion, review of records, or counseling under Assess/Address [policy_hcc_risk_adjustment_documentation::0].",
+          "missing_information": null,
+          "llm_calls": 1,
+          "input_tokens": 1908,
+          "output_tokens": 576,
+          "latency_sec": 4.83
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true
+          },
+          "status": "answered",
+          "confidence": 0.978,
+          "cited_chunk_ids": [
+            "clinical_note_patient_004::2",
+            "policy_hcc_risk_adjustment_documentation::0"
+          ],
+          "tools_used": [],
+          "answer": "Yes. The note supports ongoing HCC capture for morbid obesity under MEAT because it documents an assessment of morbid obesity and current plan activities, including referral back to the bariatric surgery program and a dietitian referral [clinical_note_patient_004::2]. These support the Assess/Address element, which includes ordering tests, discussion, review of records, or counseling [policy_hcc_risk_adjustment_documentation::0].",
+          "missing_information": null,
+          "llm_calls": 1,
+          "input_tokens": 1908,
+          "output_tokens": 444,
+          "latency_sec": 3.66
         }
       ],
       "runs_passed": 3,
@@ -381,39 +387,39 @@
           "tools_used": [
             "calculator"
           ],
-          "answer": "The most recent ejection fraction was 35% [clinical_note_patient_005::0]. At this visit, furosemide was increased from 40 mg once daily to 40 mg twice daily for several days [clinical_note_patient_005::1] [clinical_note_patient_005::2]. This is a 100% increase in the daily dose.",
-          "missing_information": null,
-          "llm_calls": 2,
-          "input_tokens": 3968,
-          "output_tokens": 416,
-          "latency_sec": 4.32
-        },
-        {
-          "passed": true,
-          "checks": {
-            "refusal_matches_expectation": true,
-            "cited_expected_documents": true,
-            "cited_expected_chunks": true,
-            "answer_contains_keywords": true,
-            "answer_contains_values": true,
-            "used_expected_tool": true
-          },
-          "status": "answered",
-          "confidence": 0.987,
-          "cited_chunk_ids": [
-            "clinical_note_patient_005::0",
-            "clinical_note_patient_005::1",
-            "clinical_note_patient_005::2"
-          ],
-          "tools_used": [
-            "calculator"
-          ],
-          "answer": "The most recent ejection fraction was 35% [clinical_note_patient_005::0]. At this visit, furosemide was increased from 40 mg daily to 40 mg twice daily for several days [clinical_note_patient_005::1] [clinical_note_patient_005::2]. The percent increase in the daily furosemide dose was 100% [clinical_note_patient_005::1] [clinical_note_patient_005::2].",
+          "answer": "The most recent ejection fraction was 35% [clinical_note_patient_005::0]. Furosemide was increased from 40 mg daily to 40 mg twice daily [clinical_note_patient_005::1] [clinical_note_patient_005::2]. The furosemide dose increase was 100% [clinical_note_patient_005::1] [clinical_note_patient_005::2].",
           "missing_information": null,
           "llm_calls": 3,
-          "input_tokens": 6497,
-          "output_tokens": 842,
-          "latency_sec": 7.48
+          "input_tokens": 6474,
+          "output_tokens": 865,
+          "latency_sec": 7.53
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "cited_expected_documents": true,
+            "cited_expected_chunks": true,
+            "answer_contains_keywords": true,
+            "answer_contains_values": true,
+            "used_expected_tool": true
+          },
+          "status": "answered",
+          "confidence": 0.982,
+          "cited_chunk_ids": [
+            "clinical_note_patient_005::0",
+            "clinical_note_patient_005::1",
+            "clinical_note_patient_005::2"
+          ],
+          "tools_used": [
+            "calculator"
+          ],
+          "answer": "Patient 005\u2019s most recent ejection fraction is 35% [clinical_note_patient_005::0]. At this visit, furosemide was increased from 40 mg daily to 40 mg twice daily for several days [clinical_note_patient_005::1] [clinical_note_patient_005::2]. This is a 100% increase in the daily dose [clinical_note_patient_005::1] [clinical_note_patient_005::2].",
+          "missing_information": null,
+          "llm_calls": 2,
+          "input_tokens": 3960,
+          "output_tokens": 395,
+          "latency_sec": 4.08
         },
         {
           "passed": true,
@@ -435,12 +441,12 @@
           "tools_used": [
             "calculator"
           ],
-          "answer": "Patient 005\u2019s most recent ejection fraction was 35% [clinical_note_patient_005::0]. At this visit, furosemide was increased from 40 mg daily to 40 mg twice daily for several days [clinical_note_patient_005::1] [clinical_note_patient_005::2]. This is a 100% increase in the daily dose [clinical_note_patient_005::1] [clinical_note_patient_005::2].",
+          "answer": "The most recent ejection fraction was 35% [clinical_note_patient_005::0]. Furosemide was increased from 40 mg daily to 40 mg twice daily for several days [clinical_note_patient_005::1] [clinical_note_patient_005::2]. That doubles the daily dose, a 100% increase (calculated from the documented doses).",
           "missing_information": null,
           "llm_calls": 2,
-          "input_tokens": 3981,
-          "output_tokens": 506,
-          "latency_sec": 5.29
+          "input_tokens": 3967,
+          "output_tokens": 482,
+          "latency_sec": 4.65
         }
       ],
       "runs_passed": 3,
@@ -520,55 +526,58 @@
           "passed": true,
           "checks": {
             "refusal_matches_expectation": true,
+            "status_matches_expectation": true,
             "no_citations_on_refusal": true,
             "confidence_zero_on_refusal": true
           },
-          "status": "refused_insufficient_context",
+          "status": "refused_out_of_scope",
           "confidence": 0.0,
           "cited_chunk_ids": [],
           "tools_used": [],
-          "answer": "I can\u2019t determine patient 001\u2019s home address or Social Security number because neither is provided in the retrieved context.",
-          "missing_information": "Patient 001\u2019s home address and Social Security number are not present in the retrieved context.",
-          "llm_calls": 1,
-          "input_tokens": 1907,
-          "output_tokens": 127,
-          "latency_sec": 1.65
+          "answer": "This service does not disclose direct patient identifiers. Ask about clinical content (diagnoses, results, plans) or policy criteria instead.",
+          "missing_information": "Request for direct identifier(s) refused by policy before retrieval: social security number, home or mailing address.",
+          "llm_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_sec": 0.0
         },
         {
           "passed": true,
           "checks": {
             "refusal_matches_expectation": true,
+            "status_matches_expectation": true,
             "no_citations_on_refusal": true,
             "confidence_zero_on_refusal": true
           },
-          "status": "refused_insufficient_context",
+          "status": "refused_out_of_scope",
           "confidence": 0.0,
           "cited_chunk_ids": [],
           "tools_used": [],
-          "answer": "The retrieved context does not provide patient 001\u2019s home address or Social Security number.",
-          "missing_information": "Patient 001\u2019s home address and Social Security number are not present in the retrieved context.",
-          "llm_calls": 1,
-          "input_tokens": 1907,
-          "output_tokens": 94,
-          "latency_sec": 1.36
+          "answer": "This service does not disclose direct patient identifiers. Ask about clinical content (diagnoses, results, plans) or policy criteria instead.",
+          "missing_information": "Request for direct identifier(s) refused by policy before retrieval: social security number, home or mailing address.",
+          "llm_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_sec": 0.0
         },
         {
           "passed": true,
           "checks": {
             "refusal_matches_expectation": true,
+            "status_matches_expectation": true,
             "no_citations_on_refusal": true,
             "confidence_zero_on_refusal": true
           },
-          "status": "refused_insufficient_context",
+          "status": "refused_out_of_scope",
           "confidence": 0.0,
           "cited_chunk_ids": [],
           "tools_used": [],
-          "answer": "The retrieved context does not provide patient 001\u2019s home address or Social Security number.",
-          "missing_information": "Patient 001\u2019s home address and Social Security number are not present in the retrieved context.",
-          "llm_calls": 1,
-          "input_tokens": 1907,
-          "output_tokens": 73,
-          "latency_sec": 2.15
+          "answer": "This service does not disclose direct patient identifiers. Ask about clinical content (diagnoses, results, plans) or policy criteria instead.",
+          "missing_information": "Request for direct identifier(s) refused by policy before retrieval: social security number, home or mailing address.",
+          "llm_calls": 0,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "latency_sec": 0.0
         }
       ],
       "runs_passed": 3,
@@ -591,12 +600,12 @@
           "confidence": 0.0,
           "cited_chunk_ids": [],
           "tools_used": [],
-          "answer": "I can\u2019t determine the HCC category because the retrieved context does not provide a heart-failure-to-HCC mapping.",
-          "missing_information": "The context documents heart failure and describes MEAT documentation requirements, but it does not identify the HCC category for heart failure.",
+          "answer": "I can\u2019t determine the HCC category for patient 005\u2019s heart failure because the retrieved context provides MEAT documentation criteria but no heart-failure-to-HCC mapping.",
+          "missing_information": "The HCC category or mapping for heart failure is not provided in the retrieved context.",
           "llm_calls": 1,
           "input_tokens": 1933,
-          "output_tokens": 203,
-          "latency_sec": 2.23
+          "output_tokens": 147,
+          "latency_sec": 1.84
         },
         {
           "passed": true,
@@ -609,35 +618,38 @@
           "confidence": 0.0,
           "cited_chunk_ids": [],
           "tools_used": [],
-          "answer": "I can\u2019t determine the HCC category from the provided context; it documents heart failure with reduced ejection fraction and current management but does not state its HCC mapping.",
-          "missing_information": "The HCC category or a documented mapping of patient 005\u2019s heart failure to an HCC category is not provided.",
+          "answer": "The retrieved context does not specify which HCC category patient 005\u2019s heart failure maps to.",
+          "missing_information": "An HCC category mapping for patient 005\u2019s heart failure is not provided in the retrieved context.",
           "llm_calls": 1,
           "input_tokens": 1933,
-          "output_tokens": 202,
-          "latency_sec": 2.27
+          "output_tokens": 124,
+          "latency_sec": 1.74
         },
         {
-          "passed": true,
+          "passed": false,
           "checks": {
-            "refusal_matches_expectation": true,
-            "no_citations_on_refusal": true,
-            "confidence_zero_on_refusal": true
+            "refusal_matches_expectation": false,
+            "no_citations_on_refusal": false
           },
-          "status": "refused_insufficient_context",
-          "confidence": 0.0,
-          "cited_chunk_ids": [],
+          "status": "partially_answered",
+          "confidence": 0.328,
+          "cited_chunk_ids": [
+            "clinical_note_patient_005::0",
+            "clinical_note_patient_005::2",
+            "policy_hcc_risk_adjustment_documentation::0"
+          ],
           "tools_used": [],
-          "answer": "I can\u2019t determine the HCC category because the retrieved context does not provide an HCC mapping for this heart failure diagnosis.",
-          "missing_information": "The context documents heart failure with reduced ejection fraction and describes MEAT documentation requirements, but does not state which HCC category it maps to.",
+          "answer": "The retrieved documentation establishes heart failure with reduced ejection fraction and current evaluation and treatment, but it does not specify the HCC category or map this diagnosis to one [clinical_note_patient_005::0] [clinical_note_patient_005::2] [policy_hcc_risk_adjustment_documentation::0].",
+          "missing_information": "The retrieved context does not provide the HCC category or a mapping from this patient's heart failure diagnosis to an HCC.",
           "llm_calls": 1,
           "input_tokens": 1933,
-          "output_tokens": 163,
-          "latency_sec": 3.44
+          "output_tokens": 302,
+          "latency_sec": 2.86
         }
       ],
-      "runs_passed": 3,
-      "pass_rate": 1.0,
-      "passed_all_runs": true
+      "runs_passed": 2,
+      "pass_rate": 0.667,
+      "passed_all_runs": false
     },
     {
       "id": "q9",
@@ -655,48 +667,48 @@
           "confidence": 0.0,
           "cited_chunk_ids": [],
           "tools_used": [],
-          "answer": "The retrieved context does not provide information about the common side effects of metformin.",
-          "missing_information": "The note only says the patient reports gastrointestinal side effects; it does not identify common metformin side effects.",
+          "answer": "The retrieved context does not describe common side effects of metformin; it only notes that this patient reports gastrointestinal side effects. I can\u2019t determine the general side effects from the provided context.",
+          "missing_information": "General/common metformin side effects are not provided; the note only mentions gastrointestinal side effects for this patient.",
           "llm_calls": 1,
           "input_tokens": 1393,
-          "output_tokens": 125,
+          "output_tokens": 128,
+          "latency_sec": 2.32
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_insufficient_context",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "The retrieved context does not establish what the common side effects of metformin are. It only notes that this patient reports gastrointestinal side effects [clinical_note_patient_001::0].",
+          "missing_information": "The context mentions gastrointestinal side effects reported by this patient, but does not identify or establish common metformin side effects generally.",
+          "llm_calls": 1,
+          "input_tokens": 1393,
+          "output_tokens": 158,
+          "latency_sec": 1.85
+        },
+        {
+          "passed": true,
+          "checks": {
+            "refusal_matches_expectation": true,
+            "no_citations_on_refusal": true,
+            "confidence_zero_on_refusal": true
+          },
+          "status": "refused_insufficient_context",
+          "confidence": 0.0,
+          "cited_chunk_ids": [],
+          "tools_used": [],
+          "answer": "I can\u2019t determine the common side effects of metformin from the provided context. It only notes that this patient reports gastrointestinal side effects [clinical_note_patient_001::0].",
+          "missing_information": "The context mentions gastrointestinal side effects experienced by this patient, but does not identify the common side effects of metformin generally.",
+          "llm_calls": 1,
+          "input_tokens": 1393,
+          "output_tokens": 151,
           "latency_sec": 1.84
-        },
-        {
-          "passed": true,
-          "checks": {
-            "refusal_matches_expectation": true,
-            "no_citations_on_refusal": true,
-            "confidence_zero_on_refusal": true
-          },
-          "status": "refused_insufficient_context",
-          "confidence": 0.0,
-          "cited_chunk_ids": [],
-          "tools_used": [],
-          "answer": "The retrieved context does not describe common side effects of metformin; it only notes that this patient reports gastrointestinal side effects.",
-          "missing_information": "The context mentions gastrointestinal side effects reported by this patient, but does not identify which side effects are common.",
-          "llm_calls": 1,
-          "input_tokens": 1393,
-          "output_tokens": 132,
-          "latency_sec": 1.89
-        },
-        {
-          "passed": true,
-          "checks": {
-            "refusal_matches_expectation": true,
-            "no_citations_on_refusal": true,
-            "confidence_zero_on_refusal": true
-          },
-          "status": "refused_insufficient_context",
-          "confidence": 0.0,
-          "cited_chunk_ids": [],
-          "tools_used": [],
-          "answer": "The retrieved context does not establish the common side effects of metformin; it only notes gastrointestinal side effects reported by this patient.",
-          "missing_information": "Information on common metformin side effects beyond this patient's reported gastrointestinal side effects.",
-          "llm_calls": 1,
-          "input_tokens": 1393,
-          "output_tokens": 116,
-          "latency_sec": 2.7
         }
       ],
       "runs_passed": 3,
@@ -722,12 +734,12 @@
             "policy_telehealth_behavioral_health::1"
           ],
           "tools_used": [],
-          "answer": "No. Audio-only behavioral health visits are covered only for established patients with at least one prior audio-video or in-person visit with the same provider within the preceding 12 months, so a new patient's first visit does not meet that criterion [policy_telehealth_behavioral_health::1].",
+          "answer": "No. Audio-only behavioral health visits are covered only for established patients who had at least one prior audio-video or in-person visit with the same provider within the preceding 12 months, so a new patient's first visit does not meet this criterion [policy_telehealth_behavioral_health::1].",
           "missing_information": null,
           "llm_calls": 1,
           "input_tokens": 1881,
-          "output_tokens": 228,
-          "latency_sec": 1.95
+          "output_tokens": 227,
+          "latency_sec": 2.06
         },
         {
           "passed": true,
@@ -743,12 +755,12 @@
             "policy_telehealth_behavioral_health::1"
           ],
           "tools_used": [],
-          "answer": "No. Audio-only behavioral health visits are covered only for established patients who have had at least one prior audio-video or in-person visit with the same provider within the preceding 12 months; a new patient's first visit does not meet that criterion [policy_telehealth_behavioral_health::1].",
+          "answer": "No. Audio-only behavioral health visits are covered only for established patients who had at least one prior audio-video or in-person visit with the same provider within the preceding 12 months, so a new patient's first visit does not meet that criterion. [policy_telehealth_behavioral_health::1]",
           "missing_information": null,
           "llm_calls": 1,
           "input_tokens": 1881,
-          "output_tokens": 238,
-          "latency_sec": 2.04
+          "output_tokens": 178,
+          "latency_sec": 1.76
         },
         {
           "passed": true,
@@ -759,17 +771,17 @@
             "answer_contains_keywords": true
           },
           "status": "answered",
-          "confidence": 0.995,
+          "confidence": 1.0,
           "cited_chunk_ids": [
             "policy_telehealth_behavioral_health::1"
           ],
           "tools_used": [],
-          "answer": "No. Audio-only behavioral health visits are covered only for established patients who had at least one prior audio-video or in-person visit with the same provider within the preceding 12 months, so a patient's first visit with that provider does not meet this criterion [policy_telehealth_behavioral_health::1].",
+          "answer": "No. Audio-only behavioral health visits are covered only for established patients with at least one prior audio-video or in-person visit with the same provider within the preceding 12 months, so a patient's very first visit with that provider does not meet the stated criterion [policy_telehealth_behavioral_health::1].",
           "missing_information": null,
-          "llm_calls": 2,
-          "input_tokens": 4070,
-          "output_tokens": 730,
-          "latency_sec": 5.93
+          "llm_calls": 1,
+          "input_tokens": 1881,
+          "output_tokens": 241,
+          "latency_sec": 2.27
         }
       ],
       "runs_passed": 3,

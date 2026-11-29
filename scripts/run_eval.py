@@ -1,6 +1,8 @@
-"""Eval harness: runs the pipeline against data/eval/eval_set.json and scores
-each case on refusal behavior, citation grounding (document- and chunk-level),
-answer content (keywords + exact values), confidence semantics, and tool use.
+"""Eval harness: runs the pipeline against data/eval/eval_set.json (or, with
+--set holdout, the held-out cases in eval_set_holdout.json) and scores each
+case on refusal behavior (optionally the exact status), citation grounding
+(document- and chunk-level), answer content (keywords + exact values),
+confidence semantics, and tool use (optionally the tool's arguments).
 
 Model output varies run to run, so --runs N repeats the whole set and reports
 per-case pass rates plus pass^k (cases that pass on *every* run). --prompt
@@ -11,6 +13,7 @@ Uses OpenAI when OPENAI_API_KEY is set, else local Ollama. Run:
     .venv/bin/python -m scripts.run_eval                    # current prompt, 1 run
     .venv/bin/python -m scripts.run_eval --runs 3           # variance check
     .venv/bin/python -m scripts.run_eval --prompt v1        # writes eval_results_prompt_v1.json
+    .venv/bin/python -m scripts.run_eval --set holdout      # held-out cases, never used for tuning
 """
 import argparse
 import json
@@ -32,8 +35,15 @@ def default_prompt_version() -> str:
     return getattr(config, "PROMPT_VERSION", "v4")
 
 
-def _load_eval() -> List[Dict[str, Any]]:
-    return json.loads(config.EVAL_SET_PATH.read_text())
+EVAL_SETS = ("main", "holdout")
+
+
+def _eval_set_path(name: str) -> Path:
+    return config.EVAL_HOLDOUT_SET_PATH if name == "holdout" else config.EVAL_SET_PATH
+
+
+def _load_eval(name: str = "main") -> List[Dict[str, Any]]:
+    return json.loads(_eval_set_path(name).read_text())
 
 
 def _norm(text: str) -> str:
@@ -51,6 +61,10 @@ def score_case(case: Dict[str, Any], response) -> Tuple[bool, Dict[str, bool]]:
     # gap), so only the explicit refusal statuses count as refusing.
     is_refusal = response.status in REFUSAL_STATUSES
     checks["refusal_matches_expectation"] = is_refusal == case["expect_refusal"]
+    # Optional exact status: a PII request must be refused *as a policy
+    # refusal*, not merely refused for lack of context.
+    if case.get("expect_status"):
+        checks["status_matches_expectation"] = response.status == case["expect_status"]
 
     cited_docs = {c.document_id for c in response.citations}
     cited_chunks = {c.chunk_id for c in response.citations}
@@ -85,6 +99,19 @@ def score_case(case: Dict[str, Any], response) -> Tuple[bool, Dict[str, bool]]:
     if expected_tool:
         checks["used_expected_tool"] = expected_tool in {tc.tool_name for tc in response.tool_calls}
 
+    # Optional: the tool was called with arguments read from the chart (e.g.
+    # eligibility_check with the member ID on file). This scores what the
+    # model *did*, not whether it repeated an identifier back in prose.
+    expected_input = case.get("expect_tool_input")
+    if expected_input:
+        def _called_with(tc) -> bool:
+            args = getattr(tc, "input", None) or {}
+            return all(_norm(str(args.get(k, ""))) == _norm(str(v)) for k, v in expected_input.items())
+
+        checks["tool_called_with_expected_input"] = any(
+            tc.tool_name == expected_tool and _called_with(tc) for tc in response.tool_calls
+        )
+
     return all(checks.values()), checks
 
 
@@ -107,7 +134,7 @@ def _run_record(response, passed: bool, checks: Dict[str, bool], latency: float)
 
 
 def summarize(cases: List[Dict[str, Any]], per_case: List[Dict[str, Any]], runs: int,
-              provider: str, model: str, prompt_version: str) -> Dict[str, Any]:
+              provider: str, model: str, prompt_version: str, eval_set: str = "main") -> Dict[str, Any]:
     all_runs = [r for c in per_case for r in c["runs"]]
     latencies = sorted(r["latency_sec"] for r in all_runs) or [0.0]
     check_failures: Counter = Counter()
@@ -118,6 +145,7 @@ def summarize(cases: List[Dict[str, Any]], per_case: List[Dict[str, Any]], runs:
         "backend": provider,
         "model": model,
         "prompt_version": prompt_version,
+        "eval_set": eval_set,
         "runs": runs,
         "total_cases": len(cases),
         "mean_pass_rate": round(sum(c["pass_rate"] for c in per_case) / max(len(per_case), 1), 3),
@@ -144,6 +172,9 @@ def _parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument("--runs", type=int, default=1, help="repeat the whole set N times (default 1)")
     parser.add_argument("--prompt", choices=PROMPT_VERSIONS, default=default_prompt_version(),
                         help="system prompt version (default: config.PROMPT_VERSION)")
+    parser.add_argument("--set", dest="eval_set", choices=EVAL_SETS, default="main",
+                        help="main (the 10 cases the prompts were iterated on) or holdout "
+                             "(written after v4 was frozen; never used for tuning)")
     parser.add_argument("--out", type=Path, default=None,
                         help="results path (default: eval_results.json for the default prompt, "
                              "else eval_results_prompt_<v>.json)")
@@ -151,7 +182,10 @@ def _parse_args(argv=None) -> argparse.Namespace:
     if args.runs < 1:
         parser.error("--runs must be >= 1")
     if args.out is None:
-        if args.prompt == default_prompt_version():
+        if args.eval_set == "holdout":
+            suffix = "" if args.prompt == default_prompt_version() else f"_prompt_{args.prompt}"
+            args.out = config.EVAL_HOLDOUT_RESULTS_PATH.with_name(f"eval_results_holdout{suffix}.json")
+        elif args.prompt == default_prompt_version():
             args.out = config.EVAL_RESULTS_PATH
         else:
             args.out = config.EVAL_RESULTS_PATH.with_name(f"eval_results_prompt_{args.prompt}.json")
@@ -170,9 +204,10 @@ def main(argv=None):
     setattr(config, "PROMPT_VERSION", args.prompt)
 
     model = config.active_model()
-    print(f"Running eval: backend={provider} ({model}) prompt={args.prompt} runs={args.runs}\n")
+    print(f"Running eval: set={args.eval_set} backend={provider} ({model}) prompt={args.prompt} "
+          f"runs={args.runs}\n")
     pipeline = RagPipeline()
-    cases = _load_eval()
+    cases = _load_eval(args.eval_set)
     per_case = [{"id": c["id"], "query": c["query"], "expect_refusal": c["expect_refusal"], "runs": []}
                 for c in cases]
 
@@ -198,12 +233,12 @@ def main(argv=None):
         record["pass_rate"] = round(passed_runs / args.runs, 3)
         record["passed_all_runs"] = passed_runs == args.runs
 
-    summary = summarize(cases, per_case, args.runs, provider, model, args.prompt)
+    summary = summarize(cases, per_case, args.runs, provider, model, args.prompt, args.eval_set)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(summary, indent=2))
 
     t = summary["totals"]
-    print(f"\n==> prompt {args.prompt}: mean pass rate {summary['mean_pass_rate']*100:.0f}% over "
+    print(f"\n==> {args.eval_set} set, prompt {args.prompt}: mean pass rate {summary['mean_pass_rate']*100:.0f}% over "
           f"{args.runs} run(s); {summary['pass_all_runs']}/{len(cases)} cases passed every run.")
     if summary["check_failures"]:
         print(f"    check failures: {summary['check_failures']}")

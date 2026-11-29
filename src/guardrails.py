@@ -22,6 +22,35 @@ def is_retrieval_sufficient(scored_chunks: List[Tuple[Chunk, float]]) -> bool:
     return scored_chunks[0][1] >= config.MIN_SIMILARITY_THRESHOLD
 
 
+# Direct identifiers (HIPAA Safe Harbor style) that this service never returns,
+# whatever the chart contains. Phrases, not bare words: "address" alone would
+# also match "does the note address the MEAT criteria?".
+_DIRECT_IDENTIFIER_PATTERNS = {
+    "social security number": r"\bsocial\s+security(\s+(number|no\.?|#))?\b|\bssns?\b",
+    "home or mailing address": r"\b(home|street|mailing|postal|residential)\s+address(es)?\b|\bwhere\s+(does|do)\s+\w+(\s+\w+)?\s+live\b",
+    "phone number": r"\b(phone|telephone|cell|mobile|contact)\s+(number|no\.?|#)s?\b",
+    "email address": r"\be-?mail(\s+address(es)?)?\b",
+    "date of birth": r"\bdate\s+of\s+birth\b|\bdob\b|\bbirth\s*date\b|\bbirthday\b",
+    "driver's license number": r"\bdriver'?s?\s+licen[cs]e\b",
+}
+_DIRECT_IDENTIFIER_RES = {
+    label: re.compile(pattern, re.IGNORECASE) for label, pattern in _DIRECT_IDENTIFIER_PATTERNS.items()
+}
+
+
+def requested_direct_identifiers(query: str) -> List[str]:
+    """Which direct identifiers the query asks for (empty list = none).
+
+    This is a policy refusal, decided in code before retrieval. It used to be
+    left to the model, which did refuse, but as "insufficient context": correct
+    only because the mock charts happen to contain no SSN. Against a real
+    chart that does contain one, "the context supports it" is exactly the
+    wrong reason to answer. Minimum-necessary disclosure is a rule, so it gets
+    a deterministic check, not a prompt instruction.
+    """
+    return [label for label, rx in _DIRECT_IDENTIFIER_RES.items() if rx.search(query)]
+
+
 # Inline citation marker in the answer text, e.g. [clinical_note_patient_005::0]
 _INLINE_MARKER = re.compile(r"\[([A-Za-z0-9_\-]+::\d+)\]")
 

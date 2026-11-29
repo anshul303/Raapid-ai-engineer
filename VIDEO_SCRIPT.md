@@ -14,6 +14,7 @@ shows the numbers behind each design choice.
 2. Refresh the saved results so the comparison table is current:
    ```bash
    .venv/bin/python -m scripts.run_eval --runs 3      # v4 -> eval_results.json
+   .venv/bin/python -m scripts.run_eval --set holdout --runs 3   # -> eval_results_holdout.json
    .venv/bin/python -m scripts.run_eval --prompt v3   # -> eval_results_prompt_v3.json
    .venv/bin/python -m scripts.run_eval --prompt v1   # -> eval_results_prompt_v1.json
    .venv/bin/python -m scripts.compare_evals          # check the table renders
@@ -129,9 +130,11 @@ every expected field here is checked:
 - **Tool use:** q1 must call `icd10_lookup` and q5 the calculator.
 - **Refusal hygiene:** a refusal has no citations and confidence zero.
 
-Four cases are refusal traps. One is decided deterministically before the
-model runs. The other three reach the model, which is where refusals actually
-fail: a PII request, an HCC mapping the corpus doesn't contain, and metformin."
+Four cases are refusal traps. Two are decided in code before the model
+runs: a cross-patient A1c question, and a PII request, which must come back
+as a policy refusal, not just 'not enough context'. The other two reach the
+model, which is where refusals actually fail: an HCC mapping the corpus
+doesn't contain, and metformin."
 
 ### 5:30 — Live eval run (~45s)
 
@@ -159,17 +162,20 @@ if it passes every run, because outputs vary between runs."
 **[SAY]** "This is the prompt iteration, measured. Same ten cases, three
 prompt versions; `--prompt` switches the version without code changes.
 
-- **v1** scores 70%. It once failed to produce a valid structured answer at
-  all, and it answered both unanswerable questions.
-- **v3** scores 80%. It's structurally clean, but look at q8 and q9: it
-  returns 'the context doesn't say' labelled as a partial answer. A
-  downstream system trusting that status gets a non-answer.
-- **v4** passes all ten on every one of three runs. It refuses when the
-  context only *mentions* the subject, or only confirms the question's own
-  premise.
+- **v1** scores 80%. It failed to produce a valid structured answer on q8,
+  and answered the metformin question it should have refused.
+- **v3** scores 90%. It's structurally clean, but on q9 it returns 'the
+  context doesn't say' labelled as a partial answer. A downstream system
+  trusting that status gets a non-answer.
+- **v4** scores 97%: nine of ten pass every run. q8 slipped once, a partial
+  answer that only restates the premise. I left that visible rather than
+  tune it away, because it's the case only an entailment check can catch.
 
-The eval set wasn't tuned to v4: q8 and q9 were added from probes *before* v4
-existed, and v3 fails exactly those two."
+But these ten are the cases I iterated on, so they're a regression set. The
+honest number is the held-out set: seven cases written after v4 was frozen,
+including the eligibility tool and two new refusal traps. v4 passes all seven
+on every run. The first held-out run actually scored 90%, and the failure was
+my eval spec, not the model, which is worth showing too."
 
 ### 7:00 — What the eval caught (~45s)
 
@@ -232,6 +238,7 @@ call: not as-is, and here's what's gating it. Thanks."
 .venv/bin/python -m pytest -q
 .venv/bin/python -m scripts.demo                     # transcript: data/demo/demo_transcript.md
 .venv/bin/python -m scripts.run_eval --runs 3        # v4, pass^3 -> data/eval/eval_results.json
+.venv/bin/python -m scripts.run_eval --set holdout --runs 3   # held-out -> eval_results_holdout.json
 .venv/bin/python -m scripts.run_eval --prompt v1     # -> data/eval/eval_results_prompt_v1.json
 .venv/bin/python -m scripts.compare_evals            # side-by-side table from saved results, no API calls
 .venv/bin/uvicorn app.main:app                       # /docs, /health

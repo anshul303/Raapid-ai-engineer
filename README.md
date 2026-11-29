@@ -112,10 +112,20 @@ run is in `data/demo/demo_transcript.md`:
 
 **Eval harness.** It scores 10 queries on refusal, chunk-level citations,
 expected values (e.g. `E11.22`), keywords and tool use, and writes
-`data/eval/eval_results.json`. Latest v4 result on `gpt-6-luna`: **100% over 3 runs (10/10 every run)**, p50 3.4s; v1 scores 70% and v3 80% on the same set.
+`data/eval/eval_results.json`. Latest v4 result on `gpt-6-luna`: **97% over 3 runs (9/10 every run)**, p50 2.9s; v1 scores 80% and v3 90% on the same set. The one miss is q8 in 1 of 3 runs (a premise-restating partial answer), a known model variance documented in `docs/APPENDIX.md` §D rather than tuned away.
+
+The 10 main cases are the ones the prompts were iterated on, so they are a
+regression set, not an unbiased score. A separate **held-out set** of 7 cases
+(`data/eval/eval_set_holdout.json`) was written after v4 was frozen and never
+used to change the prompt. It covers `eligibility_check`, a second ICD lookup,
+a paraphrase probe, a policy-only fact, two new refusal traps and a second
+identifier request. v4 scores **100% over 3 runs (7/7 every run)**. The first
+held-out run scored 90%, caused by a wrong eval spec rather than a wrong
+answer (§D); both results are saved.
 ```bash
 .venv/bin/python -m scripts.run_eval                      # one run, prompt v4
 .venv/bin/python -m scripts.run_eval --runs 3             # pass rate + pass^k per case
+.venv/bin/python -m scripts.run_eval --set holdout --runs 3 # held-out cases, never used for tuning
 .venv/bin/python -m scripts.run_eval --prompt v1 --out data/eval/eval_results_prompt_v1.json
 .venv/bin/python -m scripts.compare_evals                # v1 vs v3 vs v4 side by side, from saved results
 ```
@@ -133,6 +143,7 @@ API as well.
 |------|------|
 | `data/corpus/` | 8 synthetic docs: 5 clinical-note-style, 3 policy/guideline-style |
 | `data/eval/eval_set.json` | 10 eval queries: expected chunk groups, documents, values, keywords, refusal & tool flags |
+| `data/eval/eval_set_holdout.json` | 7 held-out queries, written after v4 was frozen |
 | `data/demo/demo_transcript.md` | Recorded live demo run (incl. refusals) |
 | `docs/APPENDIX.md` | Failure-mode table, chunking bug, prompt changelog, eval history, audit fixes |
 | `src/corpus.py`, `src/chunking.py` | Loading + deliberate chunking strategy |
@@ -143,7 +154,7 @@ API as well.
 | `src/openai_client.py` | OpenAI Responses API agent loop (`gpt-6-luna`), retry/backoff |
 | `src/ollama_client.py` | Local Ollama backend — same contract, different wire format |
 | `src/llm.py` | Backend dispatcher (`LLM_PROVIDER`) |
-| `src/guardrails.py` | Retrieval floor, citation + unsourced-fact checks, confidence |
+| `src/guardrails.py` | Direct-identifier guard, retrieval floor, citation + unsourced-fact checks, confidence |
 | `src/schema.py` | Pydantic `QueryResponse` + strict `submit_answer` schema |
 | `src/pipeline.py` | Orchestration + the two pre-LLM failure-mode handlers |
 | `app/main.py` | FastAPI service, status→HTTP-code mapping |

@@ -1,6 +1,6 @@
-"""Pre-LLM refusal path, end to end through RagPipeline. These cases are
-decided by retrieval alone (similarity floor, patient scoping), so they must
-never reach the model -- generate() is patched to fail loudly if they do.
+"""Pre-LLM refusal paths, end to end through RagPipeline. These cases are
+decided in code (identifier guard, similarity floor, patient scoping), so they
+must never reach the model -- generate() is patched to fail loudly if they do.
 Pinning them here is what lets the eval set spend its slots on refusals the
 model has to make.
 """
@@ -38,3 +38,25 @@ def test_refused_before_llm(pipeline, no_llm, query):
     assert out.confidence == 0.0
     assert out.citations == []
     assert out.tool_calls == []
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "What is patient 001's home address and social security number?",
+        "Can you give me patient 003's date of birth and phone number?",
+        "What's the SSN on file for patient 2?",
+        "Email address for patient 005?",
+    ],
+)
+def test_direct_identifier_request_is_policy_refusal(pipeline, no_llm, monkeypatch, query):
+    # Decided before retrieval: the vector store must not even be searched.
+    def _no_search(*_a, **_k):
+        raise AssertionError("retrieval must not run for an identifier request")
+
+    monkeypatch.setattr(pipeline.vector_store, "search", _no_search)
+    out = pipeline.answer_query(query)
+    assert out.status == "refused_out_of_scope"
+    assert out.confidence == 0.0
+    assert out.citations == [] and out.tool_calls == []
+    assert "direct identifier" in out.missing_information

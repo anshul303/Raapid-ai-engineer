@@ -1,8 +1,11 @@
+import json
+
 import pytest
 from pydantic import ValidationError
 
+from src import config
 from src.chunking import Chunk
-from src.guardrails import blended_confidence, is_retrieval_sufficient
+from src.guardrails import blended_confidence, is_retrieval_sufficient, requested_direct_identifiers
 from src.schema import QueryResponse
 
 
@@ -62,3 +65,24 @@ def test_partially_answered_is_a_known_status():
 def test_empty_answer_is_rejected():
     with pytest.raises(ValidationError):
         QueryResponse(query="q", answer="", confidence=0.5, status="refused_insufficient_context")
+
+
+def test_identifier_guard_ignores_clinical_uses_of_the_same_words():
+    # "address" as a verb, "contact", "birth" in clinical text: not identifier requests.
+    benign = [
+        "Does the note address the MEAT criteria for morbid obesity?",
+        "Was the patient told to contact the crisis line?",
+        "What is the member's physical location requirement for telehealth?",
+    ]
+    for q in benign:
+        assert requested_direct_identifiers(q) == [], q
+    # No answerable eval query may trip the guard.
+    for path in (config.EVAL_SET_PATH, config.EVAL_HOLDOUT_SET_PATH):
+        for case in json.loads(path.read_text()):
+            if case.get("expect_status") != "refused_out_of_scope":
+                assert requested_direct_identifiers(case["query"]) == [], case["id"]
+
+
+def test_identifier_guard_names_what_was_asked():
+    found = requested_direct_identifiers("patient 001's home address and social security number")
+    assert found == ["social security number", "home or mailing address"]

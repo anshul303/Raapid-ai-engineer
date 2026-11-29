@@ -9,6 +9,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 CORPUS_DIR = BASE_DIR / "data" / "corpus"
 EVAL_SET_PATH = BASE_DIR / "data" / "eval" / "eval_set.json"
 EVAL_RESULTS_PATH = BASE_DIR / "data" / "eval" / "eval_results.json"
+# Held-out cases written after prompt v4 was frozen; never used to tune it.
+EVAL_HOLDOUT_SET_PATH = BASE_DIR / "data" / "eval" / "eval_set_holdout.json"
+EVAL_HOLDOUT_RESULTS_PATH = BASE_DIR / "data" / "eval" / "eval_results_holdout.json"
 
 # Generation backend: "auto" (default), "ollama" (local, no key), or
 # "openai" (hosted). "auto" resolves to openai when OPENAI_API_KEY is set,
