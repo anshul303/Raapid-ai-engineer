@@ -3,7 +3,9 @@
 **Grounded answers from clinical and policy documents, without inventing facts.**
 Submission for RAAPID's Applied AI Engineer take-home.
 
-**[▶ Watch the 6-minute walkthrough video](https://drive.google.com/file/d/1oDL0HEGGWCw90AO5WrxrB9Jb-wi1anNf/view?usp=sharing)**
+> [!IMPORTANT]
+> ## 🎬 [▶ Watch the 6-minute walkthrough video](https://drive.google.com/file/d/1oDL0HEGGWCw90AO5WrxrB9Jb-wi1anNf/view?usp=sharing)
+> Architecture, live demo, the answer gate, refusals and the eval, narrated (1080p, Google Drive).
 
 Retrieval, chunking, schema validation and repair, the tool-calling loop, and
 refusal and confidence logic are **hand-written and visible**, not hidden in a
